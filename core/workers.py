@@ -1,6 +1,7 @@
 import glob
 import os
 import re
+import shutil
 import subprocess
 import uuid
 
@@ -24,6 +25,134 @@ _MAX_STEM_LEN = 120
 # ============================================================
 # Download + (opsional) kompres setelah unduh
 # ============================================================
+
+class ClipCraftDownloadWorker_X(QThread):
+    progress_changed = Signal(float, str, str, str)  # percent, speed, eta, status
+    log_message = Signal(str)
+    finished_signal = Signal(bool, str, dict)              # success, output_path
+
+    def __init__(
+        self,
+        url: str,
+        tmp_dir: str,
+        cookies_from_browser: str | None = None,
+        parent=None,
+    ):
+        super().__init__(parent)
+        self.url = url
+        self.tmp_dir = os.path.abspath(tmp_dir)
+        self.cookies_from_browser = cookies_from_browser
+        self._cancel_requested = False
+
+    def _cleanup_old(self):
+        for path in glob.glob(os.path.join(self.tmp_dir, "clipcraft_tmp_cut.*")):
+            if os.path.isfile(path):
+                try:
+                    os.remove(path)
+                except OSError as exc:
+                    self.log_message.emit(f"Gagal hapus file lama {path}: {exc}")
+
+    def progress_hook(self, d):
+        if self._cancel_requested:
+            raise yt_dlp.utils.DownloadCancelled("Dibatalkan oleh pengguna")
+        if d["status"] == "downloading":
+            percent_str = d.get("_percent_str", "0%").strip()
+            try:
+                percent_val = float(percent_str.replace("%", "").strip())
+            except ValueError:
+                percent_val = 0.0
+            self.progress_changed.emit(
+                percent_val,
+                d.get("_speed_str", "N/A").strip(),
+                d.get("_eta_str", "N/A").strip(),
+                "Mengunduh...",
+            )
+        elif d["status"] == "finished":
+            self.progress_changed.emit(100.0, "-", "-", "Selesai")
+
+    def _resolve_output_path(self, info) -> str:
+        if isinstance(info, dict):
+            candidates = [info.get("filepath"), info.get("_filename")]
+            for item in info.get("requested_downloads") or []:
+                candidates.extend([item.get("filepath"), item.get("_filename")])
+            for cand in candidates:
+                if cand and os.path.isfile(cand):
+                    return os.path.abspath(cand)
+
+        # fallback: cari di folder tmp
+        candidates = [
+            p for p in glob.glob(os.path.join(self.tmp_dir, "clipcraft_tmp_cut.*"))
+            if not p.endswith((".part", ".ytdl", ".temp"))
+        ]
+        if candidates:
+            return os.path.abspath(max(candidates, key=os.path.getmtime))
+        return ""
+
+    def run(self):
+        os.makedirs(self.tmp_dir, exist_ok=True)
+        self._cleanup_old()
+
+        ydl_opts = {
+            "format": (
+                "bv*[vcodec^=avc1][ext=mp4]+ba[ext=m4a]/"
+                "b[vcodec^=avc1][ext=mp4]/"
+                "bv*[vcodec^=avc1]+ba/"
+                "b[vcodec^=avc1]"
+            ),
+            "merge_output_format": "mp4",
+            "outtmpl": os.path.join(
+                self.tmp_dir,
+                "clipcraft_tmp_cut.%(ext)s"
+            ),
+            "noplaylist": True,
+            "progress_hooks": [self.progress_hook],
+            "continuedl": True,
+            "overwrites": True,
+            "ignoreerrors": False,
+            "writethumbnail": False,
+            "addmetadata": False,
+            "verbose": False,
+            "js_runtimes": {
+                "node": {
+                    "path": "/home/pyy/.nvm/versions/node/v22.23.4/bin/node"
+                }
+            },
+
+            "remote_components": ["ejs:github"],
+            'postprocessor_hooks': [lambda d: print(d['postprocessor'], d.get('filepath'))],
+        }
+
+        if self.cookies_from_browser:
+            ydl_opts["cookiesfrombrowser"] = (
+                self.cookies_from_browser, None, None, None
+            )
+            self.log_message.emit(f"Menggunakan cookie dari browser: {self.cookies_from_browser}")
+
+        success = False
+        final_path = ""
+        try:
+            self.log_message.emit(f"Memproses URL: {self.url}")
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(self.url, download=True)
+
+            final_path = self._resolve_output_path(info)
+            success = bool(final_path)
+            if success:
+                self.log_message.emit(f"Tersimpan: {final_path}")
+            else:
+                self.log_message.emit("File hasil tidak ditemukan di folder tmp.")
+        except yt_dlp.utils.DownloadCancelled as exc:
+            self.log_message.emit(f"Unduhan dibatalkan: {exc}")
+        except yt_dlp.utils.DownloadError as exc:
+            self.log_message.emit(f"Unduhan gagal: {exc}")
+        except Exception as exc:
+            self.log_message.emit(f"Error {type(exc).__name__}: {exc}")
+
+        self.finished_signal.emit(success, final_path, info)
+
+    def cancel(self):
+        self._cancel_requested = True
+
 class DownloadWorker(QThread):
     progress_changed = Signal(float, str, str, str)  # percent, speed, eta, status
     log_message = Signal(str)
@@ -207,7 +336,6 @@ class DownloadWorker(QThread):
                 "%(title).100B [%(id)s].%(ext)s"
             ),
             "trim_file_name": 100,
-            "remote_components": ["ejs:github"],
             "sleep_interval_requests": 1,
             "sleep_interval": 2,
             "max_sleep_interval": 5,
@@ -220,6 +348,15 @@ class DownloadWorker(QThread):
             "continuedl": True,
             "overwrites": False,
             "verbose": False,
+            "js_runtimes": {
+                "node": {
+                    "path": (
+                        "/home/pyy/.nvm/versions/node/"
+                        "v22.23.4/bin/node"
+                    )
+                }
+            },
+            "remote_components": ["ejs:github"],
         }
 
         node_path = get_node()
@@ -284,9 +421,9 @@ class DownloadWorker(QThread):
             self._ffmpeg_process.terminate()
 
 class ClipCraftDownloadWorker(QThread):
-    progress_changed = Signal(float, str, str, str)  # percent, speed, eta, status
+    progress_changed = Signal(float, str, str, str)
     log_message = Signal(str)
-    finished_signal = Signal(bool, str)              # success, output_path
+    finished_signal = Signal(bool, str, dict)
 
     def __init__(
         self,
@@ -302,96 +439,308 @@ class ClipCraftDownloadWorker(QThread):
         self._cancel_requested = False
 
     def _cleanup_old(self):
-        for path in glob.glob(os.path.join(self.tmp_dir, "clipcraft_tmp_cut.*")):
+        for path in glob.glob(
+            os.path.join(self.tmp_dir, "clipcraft_tmp_cut.*")
+        ):
             if os.path.isfile(path):
                 try:
                     os.remove(path)
                 except OSError as exc:
-                    self.log_message.emit(f"Gagal hapus file lama {path}: {exc}")
+                    self.log_message.emit(
+                        f"Gagal hapus file lama {path}: {exc}"
+                    )
 
     def progress_hook(self, d):
         if self._cancel_requested:
-            raise yt_dlp.utils.DownloadCancelled("Dibatalkan oleh pengguna")
+            raise yt_dlp.utils.DownloadCancelled(
+                "Dibatalkan oleh pengguna"
+            )
+
         if d["status"] == "downloading":
             percent_str = d.get("_percent_str", "0%").strip()
+
             try:
-                percent_val = float(percent_str.replace("%", "").strip())
+                percent_val = float(
+                    percent_str.replace("%", "").strip()
+                )
             except ValueError:
                 percent_val = 0.0
+
             self.progress_changed.emit(
                 percent_val,
                 d.get("_speed_str", "N/A").strip(),
                 d.get("_eta_str", "N/A").strip(),
                 "Mengunduh...",
             )
+
         elif d["status"] == "finished":
-            self.progress_changed.emit(100.0, "-", "-", "Selesai")
+            self.progress_changed.emit(
+                100.0, "-", "-", "Selesai"
+            )
 
     def _resolve_output_path(self, info) -> str:
         if isinstance(info, dict):
-            candidates = [info.get("filepath"), info.get("_filename")]
-            for item in info.get("requested_downloads") or []:
-                candidates.extend([item.get("filepath"), item.get("_filename")])
-            for cand in candidates:
-                if cand and os.path.isfile(cand):
-                    return os.path.abspath(cand)
+            candidates = [
+                info.get("filepath"),
+                info.get("_filename"),
+            ]
 
-        # fallback: cari di folder tmp
+            for item in info.get("requested_downloads") or []:
+                candidates.extend([
+                    item.get("filepath"),
+                    item.get("_filename"),
+                ])
+
+            for candidate in candidates:
+                if candidate and os.path.isfile(candidate):
+                    return os.path.abspath(candidate)
+
         candidates = [
-            p for p in glob.glob(os.path.join(self.tmp_dir, "clipcraft_tmp_cut.*"))
-            if not p.endswith((".part", ".ytdl", ".temp"))
+            path
+            for path in glob.glob(
+                os.path.join(
+                    self.tmp_dir,
+                    "clipcraft_tmp_cut.*"
+                )
+            )
+            if not path.endswith((".part", ".ytdl", ".temp"))
         ]
+
         if candidates:
-            return os.path.abspath(max(candidates, key=os.path.getmtime))
+            return os.path.abspath(
+                max(candidates, key=os.path.getmtime)
+            )
+
         return ""
+
+    def _get_video_codec(self, filepath: str) -> str:
+        ffmpeg_path = get_ffmpeg()
+
+        ffprobe_path = os.path.join(
+            os.path.dirname(ffmpeg_path),
+            "ffprobe"
+        )
+
+        if not os.path.isfile(ffprobe_path):
+            ffprobe_path = shutil.which("ffprobe")
+
+        if not ffprobe_path:
+            raise RuntimeError(
+                "FFprobe tidak ditemukan. "
+                "Tidak dapat memeriksa codec video."
+            )
+
+        result = subprocess.run(
+            [
+                ffprobe_path,
+                "-v", "error",
+                "-select_streams", "v:0",
+                "-show_entries", "stream=codec_name",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                filepath,
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
+        return result.stdout.strip().lower()
+
+    def _convert_to_h264(self, filepath: str) -> str:
+        codec = self._get_video_codec(filepath)
+
+        self.log_message.emit(
+            f"Codec video terdeteksi: {codec}"
+        )
+
+        if codec == "h264":
+            self.log_message.emit(
+                "Video sudah menggunakan H.264. "
+                "Konversi tidak diperlukan."
+            )
+            return filepath
+
+        self.log_message.emit(
+            f"Codec {codec} tidak kompatibel dengan preview. "
+            "Mengonversi ke H.264..."
+        )
+
+        ffmpeg_path = get_ffmpeg()
+
+        output_path = os.path.join(
+            self.tmp_dir,
+            "clipcraft_tmp_cut_h264.mp4"
+        )
+
+        if os.path.exists(output_path):
+            os.remove(output_path)
+
+        command = [
+            ffmpeg_path,
+            "-y",
+            "-i", filepath,
+            "-map", "0:v:0",
+            "-map", "0:a?",
+            "-map_metadata", "0",
+            "-c:v", "libx264",
+            "-preset", "veryfast",
+            "-crf", "23",
+            "-pix_fmt", "yuv420p",
+            "-c:a", "copy",
+            "-movflags", "+faststart",
+            output_path,
+        ]
+
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+        )
+
+        if result.returncode != 0:
+            error = result.stderr[-2000:]
+            raise RuntimeError(
+                f"Konversi H.264 gagal:\n{error}"
+            )
+
+        if not os.path.isfile(output_path):
+            raise RuntimeError(
+                "File hasil konversi H.264 tidak ditemukan."
+            )
+
+        # Pastikan hasil konversi benar-benar H.264.
+        converted_codec = self._get_video_codec(output_path)
+
+        if converted_codec != "h264":
+            raise RuntimeError(
+                f"Konversi gagal menghasilkan H.264: "
+                f"{converted_codec}"
+            )
+
+        # Ganti file asli dengan hasil H.264.
+        os.replace(output_path, filepath)
+
+        self.log_message.emit(
+            "Konversi H.264 berhasil."
+        )
+
+        return filepath
 
     def run(self):
         os.makedirs(self.tmp_dir, exist_ok=True)
         self._cleanup_old()
 
+        info = {}
+        success = False
+        final_path = ""
+
         ydl_opts = {
-            "format": "bv*+ba/b",
-            "outtmpl": os.path.join(self.tmp_dir, "clipcraft_tmp_cut.%(ext)s"),
+            "format": (
+                "bv*[vcodec^=avc1][ext=mp4]+ba[ext=m4a]/"
+                "b[vcodec^=avc1][ext=mp4]/"
+                "bv*[vcodec^=avc1]+ba/"
+                "b[vcodec^=avc1]/"
+                "bv*+ba/b"
+            ),
+
+            "merge_output_format": "mp4",
+
+            "outtmpl": os.path.join(
+                self.tmp_dir,
+                "clipcraft_tmp_cut.%(ext)s"
+            ),
+
             "noplaylist": True,
             "progress_hooks": [self.progress_hook],
             "continuedl": True,
             "overwrites": True,
             "ignoreerrors": False,
+
             "writethumbnail": False,
             "addmetadata": False,
             "verbose": False,
+
+            "js_runtimes": {
+                "node": {
+                    "path": (
+                        "/home/pyy/.nvm/versions/node/"
+                        "v22.23.4/bin/node"
+                    )
+                }
+            },
+
+            "remote_components": ["ejs:github"],
         }
 
         if self.cookies_from_browser:
             ydl_opts["cookiesfrombrowser"] = (
-                self.cookies_from_browser, None, None, None
+                self.cookies_from_browser,
+                None,
+                None,
+                None,
             )
-            self.log_message.emit(f"Menggunakan cookie dari browser: {self.cookies_from_browser}")
 
-        success = False
-        final_path = ""
+            self.log_message.emit(
+                "Menggunakan cookie dari browser: "
+                f"{self.cookies_from_browser}"
+            )
+
         try:
-            self.log_message.emit(f"Memproses URL: {self.url}")
+            self.log_message.emit(
+                f"Memproses URL: {self.url}"
+            )
+
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(self.url, download=True)
+                info = ydl.extract_info(
+                    self.url,
+                    download=True
+                )
+
+            if self._cancel_requested:
+                raise yt_dlp.utils.DownloadCancelled(
+                    "Dibatalkan oleh pengguna"
+                )
 
             final_path = self._resolve_output_path(info)
-            success = bool(final_path)
-            if success:
-                self.log_message.emit(f"Tersimpan: {final_path}")
-            else:
-                self.log_message.emit("File hasil tidak ditemukan di folder tmp.")
-        except yt_dlp.utils.DownloadCancelled as exc:
-            self.log_message.emit(f"Unduhan dibatalkan: {exc}")
-        except yt_dlp.utils.DownloadError as exc:
-            self.log_message.emit(f"Unduhan gagal: {exc}")
-        except Exception as exc:
-            self.log_message.emit(f"Error {type(exc).__name__}: {exc}")
 
-        self.finished_signal.emit(success, final_path)
+            if not final_path:
+                raise RuntimeError(
+                    "File hasil download tidak ditemukan."
+                )
+
+            # Pastikan codec video H.264.
+            final_path = self._convert_to_h264(final_path)
+
+            success = True
+
+            self.log_message.emit(
+                f"Tersimpan: {final_path}"
+            )
+
+        except yt_dlp.utils.DownloadCancelled as exc:
+            self.log_message.emit(
+                f"Unduhan dibatalkan: {exc}"
+            )
+
+        except yt_dlp.utils.DownloadError as exc:
+            self.log_message.emit(
+                f"Unduhan gagal: {exc}"
+            )
+
+        except Exception as exc:
+            self.log_message.emit(
+                f"Error {type(exc).__name__}: {exc}"
+            )
+
+        self.finished_signal.emit(
+            success,
+            final_path if success else "",
+            info if isinstance(info, dict) else {},
+        )
 
     def cancel(self):
         self._cancel_requested = True
+
 
 # ============================================================
 # Kompres file lokal

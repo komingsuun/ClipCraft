@@ -16,7 +16,7 @@ from core.downloader import COOKIE_BROWSERS
 from core.ffmpeg import probe_media
 from core.segment_workers import HeatmapCheckWorker, MostPlayedDownloadWorker
 from core.video_cutter import ensure_cut_dir
-from core.workers import CutterWorker, TextBurnInWorker, ThumbnailWorker, DownloadWorker
+from core.workers import CutterWorker, TextBurnInWorker, ThumbnailWorker, DownloadWorker, ClipCraftDownloadWorker
 from ui.widgets.custom_title_bar import CustomTitleBar
 from ui.widgets.log_widget import LogWidget
 from ui.widgets.timeline_widget import TimelineWidget
@@ -49,7 +49,7 @@ def _fmt_time(seconds: float) -> str:
 
 class DownloadByUrlDialog(QDialog):
     # Sinyal untuk meneruskan file hasil unduhan ke video cutter.
-    download_ready = QtCore.Signal(str)
+    download_ready = QtCore.Signal(str, dict)   # filepath, info
 
     TMP_DIR = os.path.join("downloads", "tmp")
 
@@ -72,6 +72,7 @@ class DownloadByUrlDialog(QDialog):
         self.worker = None
         self.heatmap_worker = None
         self._downloaded_filepath = None
+        self._downloaded_info = None
 
         self._build_ui(cfg)
         self._apply_title_bar_style()
@@ -459,13 +460,12 @@ class DownloadByUrlDialog(QDialog):
         self.log(f"Preset output: {self.compression_combo.currentData()}")
         self.log(f"Cookie browser: {browser or 'tidak ada'}")
 
-        self.worker = DownloadWorker(
+        self.worker = ClipCraftDownloadWorker(
             url=url,
-            output_dir=self.TMP_DIR,
-            noplaylist=True,
-            compression_preset=self.compression_combo.currentData(),
+            tmp_dir=self.TMP_DIR,
             cookies_from_browser=browser,
         )
+        # compression_preset = self.compression_combo.currentData(),
         self.worker.progress_changed.connect(self.on_progress)
         self.worker.log_message.connect(self.log)
         self.worker.finished_signal.connect(self.on_finished)
@@ -491,32 +491,90 @@ class DownloadByUrlDialog(QDialog):
         self.status_label.setText(status)
         self.detail_label.setText(f"Kecepatan: {speed}   |   ETA: {eta}")
 
-    def on_finished(self, success: bool, info: dict):
+    # def on_finished(self, success: bool, info: dict):
+    #     self.btn_download.setEnabled(True)
+    #     self.btn_cancel.setEnabled(False)
+    #     self.btn_close.setEnabled(True)
+    #
+    #     self.worker = None
+    #     self._reset_most_played()
+    #
+    #     if not success:
+    #         self.status_label.setText("Gagal / Dibatalkan")
+    #         return
+    #
+    #     self.progress_bar.setValue(100)
+    #     self.status_label.setText("Selesai ✓")
+    #     self.log("-" * 60)
+    #     self.log(f"Judul  : {info.get('title', '-')}")
+    #     self.log(f"Situs  : {info.get('extractor_key', '-')}")
+    #
+    #     filepath = self._resolve_output_path(info)
+    #     if filepath:
+    #         self.log(f"File   : {filepath}")
+    #     self.log(f"Folder : {os.path.abspath(self.TMP_DIR)}")
+    #     self.log("-" * 60)
+    #
+    #     if not filepath or not os.path.isfile(filepath):
+    #         self.status_label.setText("Download selesai, tetapi file tidak ditemukan.")
+    #         QMessageBox.warning(
+    #             self,
+    #             "File Tidak Ditemukan",
+    #             "Download selesai, tetapi file hasil unduhan tidak ditemukan."
+    #         )
+    #         return
+    #
+    #     # Serahkan ke video cutter
+    #     self._downloaded_filepath = filepath
+    #     self._downloaded_info = info
+    #     self.download_ready.emit(filepath, info)
+    #     self.accept()
+
+    def on_finished(self, success: bool, filepath: str, info: dict):
         self.btn_download.setEnabled(True)
         self.btn_cancel.setEnabled(False)
         self.btn_close.setEnabled(True)
 
         self.worker = None
-        self._reset_most_played()
+        # self._reset_most_played()
 
         if not success:
             self.status_label.setText("Gagal / Dibatalkan")
+            if info:
+                self.log(str(info))
             return
 
         self.progress_bar.setValue(100)
         self.status_label.setText("Selesai ✓")
         self.log("-" * 60)
-        self.log(f"Judul  : {info.get('title', '-')}")
-        self.log(f"Situs  : {info.get('extractor_key', '-')}")
 
-        filepath = self._resolve_output_path(info)
+        # Normalisasi info agar kompatibel dengan worker.
+        if isinstance(info, dict):
+            metadata = info
+        elif isinstance(info, str):
+            metadata = {"filepath": info}
+        else:
+            metadata = {}
+
+        self.log(f"Judul  : {metadata.get('title', '-')}")
+        self.log(f"Situs  : {metadata.get('extractor_key', '-')}")
+
+        filepath = self._resolve_output_path(metadata)
+
+        # Jika worker mengembalikan string berupa path.
+        if not filepath and isinstance(info, str) and os.path.isfile(info):
+            filepath = os.path.abspath(info)
+
         if filepath:
             self.log(f"File   : {filepath}")
+
         self.log(f"Folder : {os.path.abspath(self.TMP_DIR)}")
         self.log("-" * 60)
 
         if not filepath or not os.path.isfile(filepath):
-            self.status_label.setText("Download selesai, tetapi file tidak ditemukan.")
+            self.status_label.setText(
+                "Download selesai, tetapi file tidak ditemukan."
+            )
             QMessageBox.warning(
                 self,
                 "File Tidak Ditemukan",
@@ -524,9 +582,11 @@ class DownloadByUrlDialog(QDialog):
             )
             return
 
-        # Serahkan ke video cutter
+        # Serahkan file hasil download ke video cutter.
         self._downloaded_filepath = filepath
-        self.download_ready.emit(filepath)
+        self._downloaded_info = metadata
+
+        self.download_ready.emit(filepath, metadata)
         self.accept()
 
     @staticmethod
@@ -560,7 +620,7 @@ class DownloadByUrlDialog(QDialog):
         """Serahkan file hasil download ke CutterPage saat tombol Tutup ditekan."""
         filepath = self._downloaded_filepath
         if filepath and os.path.isfile(filepath):
-            self.download_ready.emit(filepath)
+            self.download_ready.emit(filepath, self._downloaded_info)  # ← 2 argumen
             self.accept()
             return
         self.reject()
@@ -593,6 +653,7 @@ class DownloadByUrlDialog(QDialog):
     def reject(self):
         self.request_cancel()
         super().reject()
+
 class CutterPage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
