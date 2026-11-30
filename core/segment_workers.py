@@ -17,6 +17,8 @@ COMPRESSION_PRESETS = {
 
 HEATMAP_PADDING_SECONDS = 5
 
+global output_path
+
 
 def _build_ydl_options(cookies_from_browser=None, **extra):
     """Options yt-dlp bersama untuk pemeriksaan metadata dan unduhan."""
@@ -127,7 +129,7 @@ class MostPlayedDownloadWorker(QThread):
 
     progress_changed = Signal(float, str, str, str)
     log_message = Signal(str)
-    finished_signal = Signal(bool, dict)
+    finished_signal = Signal(bool, str, dict)
 
     def __init__(
         self,
@@ -331,6 +333,7 @@ class MostPlayedDownloadWorker(QThread):
                     pass
 
     def run(self):
+        global output_path
         os.makedirs(self.output_dir, exist_ok=True)
         info = {}
         success = False
@@ -401,7 +404,7 @@ class MostPlayedDownloadWorker(QThread):
             if self._ffmpeg_process and self._ffmpeg_process.poll() is None:
                 self._ffmpeg_process.terminate()
             shutil.rmtree(temp_dir, ignore_errors=True)
-            self.finished_signal.emit(success, info or {})
+            self.finished_signal.emit(success, output_path, info or {})
 
     def cancel(self):
         self._cancel_requested = True

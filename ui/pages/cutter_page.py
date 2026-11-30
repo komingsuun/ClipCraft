@@ -491,46 +491,7 @@ class DownloadByUrlDialog(QDialog):
         self.status_label.setText(status)
         self.detail_label.setText(f"Kecepatan: {speed}   |   ETA: {eta}")
 
-    # def on_finished(self, success: bool, info: dict):
-    #     self.btn_download.setEnabled(True)
-    #     self.btn_cancel.setEnabled(False)
-    #     self.btn_close.setEnabled(True)
-    #
-    #     self.worker = None
-    #     self._reset_most_played()
-    #
-    #     if not success:
-    #         self.status_label.setText("Gagal / Dibatalkan")
-    #         return
-    #
-    #     self.progress_bar.setValue(100)
-    #     self.status_label.setText("Selesai ✓")
-    #     self.log("-" * 60)
-    #     self.log(f"Judul  : {info.get('title', '-')}")
-    #     self.log(f"Situs  : {info.get('extractor_key', '-')}")
-    #
-    #     filepath = self._resolve_output_path(info)
-    #     if filepath:
-    #         self.log(f"File   : {filepath}")
-    #     self.log(f"Folder : {os.path.abspath(self.TMP_DIR)}")
-    #     self.log("-" * 60)
-    #
-    #     if not filepath or not os.path.isfile(filepath):
-    #         self.status_label.setText("Download selesai, tetapi file tidak ditemukan.")
-    #         QMessageBox.warning(
-    #             self,
-    #             "File Tidak Ditemukan",
-    #             "Download selesai, tetapi file hasil unduhan tidak ditemukan."
-    #         )
-    #         return
-    #
-    #     # Serahkan ke video cutter
-    #     self._downloaded_filepath = filepath
-    #     self._downloaded_info = info
-    #     self.download_ready.emit(filepath, info)
-    #     self.accept()
-
-    def on_finished(self, success: bool, filepath: str, info: dict):
+    def on_finished(self, success: bool, info: dict):
         self.btn_download.setEnabled(True)
         self.btn_cancel.setEnabled(False)
         self.btn_close.setEnabled(True)
@@ -884,8 +845,6 @@ class CutterPage(QWidget):
         self.act_cancel.setEnabled(False)
         self.toolbar.addAction(self.act_cancel)
 
-        # self.toolbar.addSeparator()
-
         self.act_clear_log = self._make_action("🗑", "Bersihkan log")
         self.act_clear_log.triggered.connect(lambda: self.log_output.clear())
         self.toolbar.addAction(self.act_clear_log)
@@ -953,7 +912,6 @@ class CutterPage(QWidget):
                 background-color: #2a2a2a;
                 border: none;
                 border-radius: 2px;
-                margin: 0px 8px;
             }
             QProgressBar::chunk {
                 background-color: #4caf50;
@@ -986,7 +944,6 @@ class CutterPage(QWidget):
         self.end_input.setStyleSheet("font-weight: 500;  font-size: 16px;")
         self.end_input.editingFinished.connect(self._on_end_edit)
         top_row.addWidget(self.end_input)
-
         top_row.addStretch(1)
 
         self.thumb_status = QLabel(
@@ -1038,8 +995,9 @@ class CutterPage(QWidget):
             self,
             "Pilih Video",
             "",
-            "Video Files (*.mp4 *.mkv *.avi *.mov *.webm *.flv *.ts);;All Files (*)",
+            "Jenis Video (*.mp4 *.mkv *.avi *.mov *.webm *.flv *.ts);;All Files (*)",
         )
+
         if not path:
             return
 

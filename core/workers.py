@@ -148,7 +148,7 @@ class ClipCraftDownloadWorker_X(QThread):
         except Exception as exc:
             self.log_message.emit(f"Error {type(exc).__name__}: {exc}")
 
-        self.finished_signal.emit(success, final_path, info)
+        self.finished_signal.emit(success, final_path, info if isinstance(info, dict) else {})
 
     def cancel(self):
         self._cancel_requested = True
@@ -156,7 +156,7 @@ class ClipCraftDownloadWorker_X(QThread):
 class DownloadWorker(QThread):
     progress_changed = Signal(float, str, str, str)  # percent, speed, eta, status
     log_message = Signal(str)
-    finished_signal = Signal(bool, dict)
+    finished_signal = Signal(bool, str, dict)
 
     def __init__(
         self,
@@ -328,6 +328,7 @@ class DownloadWorker(QThread):
                     pass
 
     def run(self):
+        global downloaded_path
         os.makedirs(self.output_dir, exist_ok=True)
         ydl_opts = {
             "format": "bv*+ba/b",
@@ -413,7 +414,7 @@ class DownloadWorker(QThread):
         except Exception as exc:
             self.log_message.emit(f"Error {type(exc).__name__}: {exc}")
 
-        self.finished_signal.emit(success, info or {})
+        self.finished_signal.emit(success, downloaded_path, info if isinstance(info, dict) else {})
 
     def cancel(self):
         self._cancel_requested = True
@@ -758,7 +759,7 @@ def _sanitize_stem(name: str, max_len: int = _MAX_STEM_LEN) -> str:
 class CompressWorker(QThread):
     progress_changed = Signal(float, str, str, str)
     log_message = Signal(str)
-    finished_signal = Signal(bool, str)
+    finished_signal = Signal(bool, str, dict)
 
     def __init__(self, input_path: str, output_dir: str,
                  compression_preset: str = "Balanced", parent=None):
@@ -1039,7 +1040,7 @@ class CutterWorker(QThread):
 class TextBurnInWorker(QThread):
     progress_changed = Signal(float, str, str, str)
     log_message = Signal(str)
-    finished_signal = Signal(bool, str)
+    finished_signal = Signal(bool, str, dict)
 
     def __init__(
         self,

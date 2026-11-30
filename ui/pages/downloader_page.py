@@ -337,7 +337,7 @@ class DownloaderPage(QWidget):
         self.status_label.setText(status)
         self.detail_label.setText(f"Kecepatan: {speed}   |   ETA: {eta}")
 
-    def on_finished(self, success: bool, info: dict):
+    def on_finished(self, success: bool, filepath: str, info: dict):
         self.download_btn.setEnabled(True)
         self.cancel_btn.setEnabled(False)
 
