@@ -759,7 +759,7 @@ def _sanitize_stem(name: str, max_len: int = _MAX_STEM_LEN) -> str:
 class CompressWorker(QThread):
     progress_changed = Signal(float, str, str, str)
     log_message = Signal(str)
-    finished_signal = Signal(bool, str, dict)
+    finished_signal = Signal(bool, str)
 
     def __init__(self, input_path: str, output_dir: str,
                  compression_preset: str = "Balanced", parent=None):
@@ -1040,7 +1040,7 @@ class CutterWorker(QThread):
 class TextBurnInWorker(QThread):
     progress_changed = Signal(float, str, str, str)
     log_message = Signal(str)
-    finished_signal = Signal(bool, str, dict)
+    finished_signal = Signal(bool, str)
 
     def __init__(
         self,

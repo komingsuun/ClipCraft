@@ -114,9 +114,67 @@ class DownloadByUrlDialog(QDialog):
         self.input_url = QLineEdit(frame)
         self.input_url.setObjectName("input_url")
         self.input_url.setMinimumWidth(400)
-        self.input_url.setStyleSheet(
-            "background-color: rgba(30, 30, 30, 0.8);"
-        )
+        self.input_url.setMinimumSize(QtCore.QSize(400, 40))
+        self.input_url.setStyleSheet ("""
+            /* ===== QLineEdit normal ===== */
+            QLineEdit {
+                background-color: #2b2b2b;
+                color: #e0e0e0;
+                border: 1px solid #555555;
+                border-radius: 4px;
+                padding: 4px 8px;
+                selection-background-color: #4a90d9;
+                selection-color: #ffffff;
+                placeholder-text-color: #888888;   /* Qt 5.12+ */
+            }
+            
+            /* ===== Hover ===== */
+            QLineEdit:hover {
+                border: 1px solid #6a9fb5;
+            }
+            
+            /* ===== Fokus ===== */
+            QLineEdit:focus {
+                border: 1px solid #4a90d9;
+                background-color: #2f2f2f;
+            }
+            
+            /* ===== Disabled ===== */
+            QLineEdit:disabled {
+                background-color: #1e1e1e;
+                color: #666666;
+                border: 1px solid #3a3a3a;
+            }
+            
+            /* ===== Read-only ===== */
+            QLineEdit:read-only {
+                background-color: #262626;
+                color: #b0b0b0;
+                border: 1px solid #444444;
+            }
+            
+            /* ===== Placeholder (fallback kalau versi Qt lama) ===== */
+            QLineEdit[echoMode="0"] {
+                /* tidak bisa styling placeholder langsung di versi lama,
+                   tapi properti di atas sudah cukup untuk Qt baru */
+            }
+            
+            /* ===== QLineEdit dengan clear button ===== */
+            QLineEdit QToolButton {
+                background: transparent;
+                border: none;
+                padding: 0;
+            }
+            
+            QLineEdit QToolButton:hover {
+                background-color: #3d3d3d;
+                border-radius: 3px;
+            }
+            
+            /* ===== QLineEdit dengan icon/action di dalam (misal search) ===== */
+            QLineEdit QToolButton:pressed {
+                background-color: #4a90d9;
+            }""")
         self.input_url.returnPressed.connect(self.download)
         url_row.addWidget(self.input_url, stretch=1)
         body.addLayout(url_row)
@@ -125,19 +183,247 @@ class DownloadByUrlDialog(QDialog):
         opt_row = QHBoxLayout()
         opt_row.addWidget(self._label("Cookie Browser"))
         self.cookies_combo = QtWidgets.QComboBox()
+        self.cookies_combo.setStyleSheet("""
+        /* ===== Kotak QComboBox ===== */
+        QComboBox {
+            background-color: #2b2b2b;
+            color: #e0e0e0;
+            border: 1px solid #555555;
+            border-radius: 4px;
+            padding: 4px 20px 4px 8px;   /* ruang kanan untuk panah */
+            min-width: 6em;
+        }
+
+        QComboBox:hover {
+            border: 1px solid #6a9fb5;
+        }
+
+        QComboBox:focus {
+            border: 1px solid #4a90d9;
+        }
+
+        QComboBox:disabled {
+            background-color: #1e1e1e;
+            color: #666666;
+            border: 1px solid #3a3a3a;
+        }
+
+        /* ===== Tombol dropdown ===== */
+        QComboBox::drop-down {
+            subcontrol-origin: padding;
+            subcontrol-position: top right;
+            width: 20px;
+            border-left: 1px solid #555555;
+            background-color: #333333;
+            border-top-right-radius: 4px;
+            border-bottom-right-radius: 4px;
+        }
+
+        QComboBox::drop-down:hover {
+            background-color: #3d3d3d;
+        }
+
+        /* ===== Panah dropdown ===== */
+        QComboBox::down-arrow {
+            /* pakai gambar sendiri, atau biarkan default dengan warna terang */
+            image: url(assets/down_arrow.svg);
+            width: 10px;
+            height: 10px;
+        }
+
+        QComboBox::down-arrow:disabled {
+            image: url(assets/down_arrow.svg);
+        }
+
+        /* ===== Teks placeholder (saat editable) ===== */
+        QComboBox[editable="true"] {
+            placeholder-text-color: #888888;
+        }
+
+        /* ===== Daftar dropdown (popup item) ===== */
+        QComboBox QAbstractItemView {
+            background-color: #2b2b2b;
+            color: #e0e0e0;
+            border: 1px solid #555555;
+            border-radius: 4px;
+            selection-background-color: #4a90d9;  /* item terpilih */
+            selection-color: #ffffff;
+            outline: none;                         /* hilangkan dotted focus */
+            padding: 2px;
+        }
+
+        /* ===== Item di dalam daftar dropdown ===== */
+        QComboBox QAbstractItemView::item {
+            height: 28px;
+            padding-left: 8px;
+            padding-right: 8px;
+            border-radius: 3px;
+        }
+
+        QComboBox QAbstractItemView::item:hover {
+            background-color: #3d3d3d;
+        }
+
+        QComboBox QAbstractItemView::item:selected {
+            background-color: #4a90d9;
+            color: #ffffff;
+        }
+
+        /* ===== Scrollbar vertikal di popup (opsional, biar konsisten dark) ===== */
+        QComboBox QAbstractItemView QScrollBar:vertical {
+            background: #2b2b2b;
+            width: 10px;
+            margin: 0;
+            border: none;
+        }
+
+        QComboBox QAbstractItemView QScrollBar::handle:vertical {
+            background: #555555;
+            min-height: 20px;
+            border-radius: 5px;
+        }
+
+        QComboBox QAbstractItemView QScrollBar::handle:vertical:hover {
+            background: #6a6a6a;
+        }
+
+        QComboBox QAbstractItemView QScrollBar::add-line:vertical,
+        QComboBox QAbstractItemView QScrollBar::sub-line:vertical {
+            height: 0;
+        }
+
+        QComboBox QAbstractItemView QScrollBar::add-page:vertical,
+        QComboBox QAbstractItemView QScrollBar::sub-page:vertical {
+            background: none;
+        }
+        """)
         for label, value in COOKIE_BROWSERS:
             self.cookies_combo.addItem(label, value)
         idx = self.cookies_combo.findData(
             cfg["downloader"]["cookies_browser"]
         )
         self.cookies_combo.setCurrentIndex(max(0, idx))
-        self.cookies_combo.setMinimumWidth(160)
+        self.cookies_combo.setMinimumWidth(230)
+        self.cookies_combo.setMaximumSize(QtCore.QSize(230, 40))
         opt_row.addWidget(self.cookies_combo)
 
-        opt_row.setContentsMargins(0, 10, 0, 10)
-        opt_row.setSpacing(10)
+        opt_row.setContentsMargins(0, 5, 0, 5)
         opt_row.addWidget(self._label("Kualitas"))
         self.compression_combo = QtWidgets.QComboBox()
+        self.compression_combo.setStyleSheet("""
+        /* ===== Kotak QComboBox ===== */
+        QComboBox {
+            background-color: #2b2b2b;
+            color: #e0e0e0;
+            border: 1px solid #555555;
+            border-radius: 4px;
+            padding: 4px 20px 4px 8px;   /* ruang kanan untuk panah */
+            min-width: 6em;
+        }
+        
+        QComboBox:hover {
+            border: 1px solid #6a9fb5;
+        }
+        
+        QComboBox:focus {
+            border: 1px solid #4a90d9;
+        }
+        
+        QComboBox:disabled {
+            background-color: #1e1e1e;
+            color: #666666;
+            border: 1px solid #3a3a3a;
+        }
+        
+        /* ===== Tombol dropdown ===== */
+        QComboBox::drop-down {
+            subcontrol-origin: padding;
+            subcontrol-position: top right;
+            width: 20px;
+            border-left: 1px solid #555555;
+            background-color: #333333;
+            border-top-right-radius: 4px;
+            border-bottom-right-radius: 4px;
+        }
+        
+        QComboBox::drop-down:hover {
+            background-color: #3d3d3d;
+        }
+        
+        /* ===== Panah dropdown ===== */
+        QComboBox::down-arrow {
+            /* pakai gambar sendiri, atau biarkan default dengan warna terang */
+            image: url(assets/down_arrow.svg);
+            width: 10px;
+            height: 10px;
+        }
+        
+        QComboBox::down-arrow:disabled {
+            image: url(assets/down_arrow.svg);
+        }
+        
+        /* ===== Teks placeholder (saat editable) ===== */
+        QComboBox[editable="true"] {
+            placeholder-text-color: #888888;
+        }
+        
+        /* ===== Daftar dropdown (popup item) ===== */
+        QComboBox QAbstractItemView {
+            background-color: #2b2b2b;
+            color: #e0e0e0;
+            border: 1px solid #555555;
+            border-radius: 4px;
+            selection-background-color: #4a90d9;  /* item terpilih */
+            selection-color: #ffffff;
+            outline: none;                         /* hilangkan dotted focus */
+            padding: 2px;
+        }
+        
+        /* ===== Item di dalam daftar dropdown ===== */
+        QComboBox QAbstractItemView::item {
+            height: 28px;
+            padding-left: 8px;
+            padding-right: 8px;
+            border-radius: 3px;
+        }
+        
+        QComboBox QAbstractItemView::item:hover {
+            background-color: #3d3d3d;
+        }
+        
+        QComboBox QAbstractItemView::item:selected {
+            background-color: #4a90d9;
+            color: #ffffff;
+        }
+        
+        /* ===== Scrollbar vertikal di popup (opsional, biar konsisten dark) ===== */
+        QComboBox QAbstractItemView QScrollBar:vertical {
+            background: #2b2b2b;
+            width: 10px;
+            margin: 0;
+            border: none;
+        }
+        
+        QComboBox QAbstractItemView QScrollBar::handle:vertical {
+            background: #555555;
+            min-height: 20px;
+            border-radius: 5px;
+        }
+        
+        QComboBox QAbstractItemView QScrollBar::handle:vertical:hover {
+            background: #6a6a6a;
+        }
+        
+        QComboBox QAbstractItemView QScrollBar::add-line:vertical,
+        QComboBox QAbstractItemView QScrollBar::sub-line:vertical {
+            height: 0;
+        }
+        
+        QComboBox QAbstractItemView QScrollBar::add-page:vertical,
+        QComboBox QAbstractItemView QScrollBar::sub-page:vertical {
+            background: none;
+        }
+        """)
         self.compression_combo.addItem("Original — tanpa kompresi", "Original")
         self.compression_combo.addItem("High — kualitas tinggi", "High")
         self.compression_combo.addItem("Balanced — rekomendasi", "Balanced")
@@ -147,7 +433,8 @@ class DownloadByUrlDialog(QDialog):
             cfg["downloader"]["compression_preset"]
         )
         self.compression_combo.setCurrentIndex(max(0, idx))
-        self.compression_combo.setMinimumWidth(200)
+        self.compression_combo.setMinimumWidth(230)
+        self.compression_combo.setMaximumSize(QtCore.QSize(230, 40))
         opt_row.addWidget(self.compression_combo)
         opt_row.addStretch()
         body.addLayout(opt_row)
@@ -156,7 +443,13 @@ class DownloadByUrlDialog(QDialog):
         cb_row = QHBoxLayout()
         self.most_played_cb = QCheckBox("YT Most Played Segment")
         self.most_played_cb.setObjectName("most_played_cb")
-        self.most_played_cb.setStyleSheet("color: #000000; background-color: transparent; font-weight: 600; font-size: 14px;")
+        self.most_played_cb.setMinimumSize(QtCore.QSize(16777215, 35))
+        self.most_played_cb.setMaximumSize(QtCore.QSize(16777215, 35))
+        self.most_played_cb.setStyleSheet("""
+            color: #000000; 
+            background-color: transparent; 
+            font-weight: 600; 
+            font-size: 12px;""")
         self.most_played_cb.setToolTip(
             "Periksa heatmap YouTube dan unduh segmen dengan pemutaran "
             "tertinggi. YouTube only!"
@@ -171,25 +464,26 @@ class DownloadByUrlDialog(QDialog):
         progress_frame.setObjectName("progressFrame")
         progress_frame.setStyleSheet("""
             border: 1px solid grey;
-            border-radius: 8px;
-            padding: 8px;
+            border-radius: 18px;
         """)
+        progress_frame.setMaximumHeight(100)
         pl = QVBoxLayout(progress_frame)
-        pl.setContentsMargins(2, 1, 2, 1)
+        pl.setContentsMargins(0, 0, 0, 0)
         pl.setSpacing(0)
         self.status_label = QLabel("Siap")
         self.status_label.setObjectName("statusLabel")
-        self.status_label.setStyleSheet("""border: transparent;""")
+        self.status_label.setStyleSheet("""border: transparent;font-size:12px;""")
         pl.addWidget(self.status_label)
         self.progress_bar = QProgressBar()
         self.progress_bar.setTextVisible(False)
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
-        self.progress_bar.setMaximumHeight(3)
+        self.progress_bar.setMaximumHeight(2)
+        # self.progress_bar.setStyleSheet("""padding: 100px;""")
         pl.addWidget(self.progress_bar)
         self.detail_label = QLabel("Kecepatan: -   |   ETA: -")
         self.detail_label.setObjectName("detailLabel")
-        self.detail_label.setStyleSheet("""border: transparent;""")
+        self.detail_label.setStyleSheet("""border: transparent;font-size:12px;""")
         pl.addWidget(self.detail_label)
         body.addWidget(progress_frame)
 
