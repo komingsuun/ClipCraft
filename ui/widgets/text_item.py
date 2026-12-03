@@ -6,7 +6,7 @@ from dataclasses import dataclass, asdict, replace
 @dataclass
 class TextItem:
     id: int = -1
-    text: str = "Teks baru"
+    text: str = "New text"
     start_sec: float = 0.0
     end_sec: float = 3.0
     x_ratio: float = 0.5

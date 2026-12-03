@@ -2,20 +2,23 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QWidget, QFrame, QHBoxLayout, QLabel, QPushButton
 
+
 class CustomTitleBar(QWidget):
     """Title bar kustom dengan QFrame sebagai background container."""
 
-    HEIGHT = 40
+    # HEIGHT = 40
 
     def __init__(self, window: "MainWindow", title: str = "ClipCraft", only_close: bool = False):
         super().__init__(window)
 
         self._window = window
-        self.setFixedHeight(self.HEIGHT)
+        # self.setFixedHeight(self.HEIGHT)
 
         # Frame pembungkus seluruh UI
         self.frame = QFrame(self)
         self.frame.setObjectName("titleBarFrame")
+        self.setMinimumHeight(60)
+        self.setStyleSheet("background-color: transparent;")
 
         # Layout utama widget
         outer = QHBoxLayout(self)
@@ -25,24 +28,22 @@ class CustomTitleBar(QWidget):
 
         # Layout isi frame
         inner = QHBoxLayout(self.frame)
-        inner.setContentsMargins(0, 0, 0, 0)
+        inner.setContentsMargins(10, 0, 10, 0)
         inner.setSpacing(0)
 
         # Icon
         icon = QLabel()
         icon.setObjectName("titleBarIcon")
-        icon.setStyleSheet("QLabel { background-color: transparent; }")
-
         pixmap = QPixmap("./assets/clip_craft_square.png")
         if not pixmap.isNull():
             pixmap = pixmap.scaled(
-                22, 22,
+                32, 32,
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation
             )
             icon.setPixmap(pixmap)
 
-        icon.setFixedSize(40, self.HEIGHT)
+        # icon.setFixedSize(40, 40)
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         inner.addWidget(icon)
 

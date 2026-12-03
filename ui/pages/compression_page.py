@@ -25,15 +25,15 @@ class CompressionPage(QWidget):
         header = QLabel("Video Compression")
         header.setObjectName("header")
         root.addWidget(header)
-        subtitle = QLabel("Kompres file video lokal dengan FFmpeg (audio di-copy)")
+        subtitle = QLabel("Compress local video (include audio) with ffmpeg")
         subtitle.setObjectName("subtitle")
         root.addWidget(subtitle)
 
         # Input file
-        root.addWidget(self._label("File Video Sumber"))
+        root.addWidget(self._label("Source video"))
         file_row = QHBoxLayout()
         self.file_input = QLineEdit()
-        self.file_input.setPlaceholderText("Pilih file video...")
+        self.file_input.setPlaceholderText("Select video file...")
         self.file_input.setReadOnly(True)
         file_row.addWidget(self.file_input)
         browse_btn = QPushButton("Browse…")
@@ -43,24 +43,24 @@ class CompressionPage(QWidget):
 
         # Output folder (read-only, fixed)
         out_dir = ensure_compressed_dir()
-        root.addWidget(self._label("Folder Output"))
+        root.addWidget(self._label("Output folder"))
         out_row = QHBoxLayout()
         self.output_input = QLineEdit(out_dir)
         self.output_input.setReadOnly(True)
         out_row.addWidget(self.output_input)
-        open_btn = QPushButton("Buka Folder")
+        open_btn = QPushButton("Open Folder")
         open_btn.clicked.connect(lambda: self._open_folder(out_dir))
         out_row.addWidget(open_btn)
         root.addLayout(out_row)
 
         # Preset
         preset_row = QHBoxLayout()
-        preset_row.addWidget(self._label("Preset Kompresi"))
+        preset_row.addWidget(self._label("Preset"))
         self.preset_combo = QComboBox()
-        self.preset_combo.addItem("High — kualitas tinggi", "High")
-        self.preset_combo.addItem("Balanced — rekomendasi", "Balanced")
-        self.preset_combo.addItem("Compact — ukuran lebih kecil", "Compact")
-        self.preset_combo.addItem("Small — ukuran minimal", "Small")
+        self.preset_combo.addItem("High — high quality", "High")
+        self.preset_combo.addItem("Balanced — recommended", "Balanced")
+        self.preset_combo.addItem("Compact — smaller size", "Compact")
+        self.preset_combo.addItem("Small — minimum size", "Small")
         self.preset_combo.setCurrentIndex(1)
         self.preset_combo.setMinimumWidth(250)
         preset_row.addWidget(self.preset_combo)
@@ -73,7 +73,7 @@ class CompressionPage(QWidget):
         pl = QVBoxLayout(progress_frame)
         pl.setContentsMargins(14, 12, 14, 12)
         pl.setSpacing(8)
-        self.status_label = QLabel("Siap")
+        self.status_label = QLabel("Ready")
         self.status_label.setObjectName("statusLabel")
         pl.addWidget(self.status_label)
         self.progress_bar = QProgressBar()
@@ -83,18 +83,18 @@ class CompressionPage(QWidget):
 
         # Buttons
         btn_row = QHBoxLayout()
-        self.start_btn = QPushButton("Mulai Kompres")
+        self.start_btn = QPushButton("Start")
         self.start_btn.setObjectName("primaryBtn")
         self.start_btn.clicked.connect(self.start_compression)
         btn_row.addWidget(self.start_btn)
 
-        self.cancel_btn = QPushButton("Batalkan")
+        self.cancel_btn = QPushButton("Cancel")
         self.cancel_btn.setObjectName("dangerBtn")
         self.cancel_btn.setEnabled(False)
         self.cancel_btn.clicked.connect(self.cancel_compression)
         btn_row.addWidget(self.cancel_btn)
 
-        clear_btn = QPushButton("Bersihkan Log")
+        clear_btn = QPushButton("Clear Log")
         clear_btn.setObjectName("cleanLogBtn")
         clear_btn.clicked.connect(lambda: self.log_output.clear())
         btn_row.addWidget(clear_btn)
@@ -128,8 +128,8 @@ class CompressionPage(QWidget):
     # ---------- Handlers ----------
     def browse_file(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, "Pilih Video", "",
-            "Video Files (*.mp4 *.mkv *.avi *.mov *.webm *.flv *.ts);;All Files (*)",
+            self, "Select Video", "",
+            "Video type (*.mp4 *.mkv *.avi *.mov *.webm *.flv *.ts);;All Files (*)",
         )
         if path:
             self.file_input.setText(path)
@@ -140,7 +140,7 @@ class CompressionPage(QWidget):
     def start_compression(self):
         src = self.file_input.text().strip()
         if not src or not os.path.isfile(src):
-            QMessageBox.warning(self, "Peringatan", "Pilih file video yang valid.")
+            QMessageBox.warning(self, "Warning", "Please, select valid video.")
             return
         if self.worker and self.worker.isRunning():
             return
@@ -150,11 +150,11 @@ class CompressionPage(QWidget):
         self.output_input.setText(out_dir)
 
         self.progress_bar.setValue(0)
-        self.status_label.setText("Memulai kompresi...")
+        self.status_label.setText("Start compression...")
         self.start_btn.setEnabled(False)
         self.cancel_btn.setEnabled(True)
         self.log("=" * 60)
-        self.log(f"Sumber  : {src}")
+        self.log(f"Source  : {src}")
         self.log(f"Output  : {out_dir}")
         self.log(f"Preset  : {preset}")
 
@@ -167,8 +167,8 @@ class CompressionPage(QWidget):
     def cancel_compression(self):
         if self.worker and self.worker.isRunning():
             self.worker.cancel()
-            self.status_label.setText("Membatalkan...")
-            self.log("Permintaan pembatalan dikirim.")
+            self.status_label.setText("Canceling...")
+            self.log("Cancellation request sent.")
             self.cancel_btn.setEnabled(False)
 
     def on_progress(self, percent: float, speed: str, eta: str, status: str):
@@ -180,10 +180,10 @@ class CompressionPage(QWidget):
         self.cancel_btn.setEnabled(False)
         if success:
             self.progress_bar.setValue(100)
-            self.status_label.setText("Selesai ✓")
+            self.status_label.setText("Done ✓")
         else:
-            self.status_label.setText("Gagal / Dibatalkan")
-            self.log(f"Gagal: {message}")
+            self.status_label.setText("Failed / Canceled")
+            self.log(f"Failed: {message}")
         self.worker = None
 
     def has_active_worker(self) -> bool:

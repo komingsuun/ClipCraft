@@ -153,7 +153,7 @@ class ClipCraftDownloadWorker_X(QThread):
     def cancel(self):
         self._cancel_requested = True
 
-class DownloadWorker(QThread):
+class DownloadWorkerx(QThread):
     progress_changed = Signal(float, str, str, str)  # percent, speed, eta, status
     log_message = Signal(str)
     finished_signal = Signal(bool, str, dict)
@@ -330,8 +330,14 @@ class DownloadWorker(QThread):
     def run(self):
         global downloaded_path
         os.makedirs(self.output_dir, exist_ok=True)
+
         ydl_opts = {
-            "format": "bv*+ba/b",
+            "format": (
+                "bv*[vcodec^=avc1][ext=mp4]+ba[ext=m4a]/"
+                "b[vcodec^=avc1][ext=mp4]/"
+                "bv*[vcodec^=avc1]+ba/"
+                "b[vcodec^=avc1]"
+            ),
             "outtmpl": os.path.join(
                 self.output_dir,
                 "%(title).100B [%(id)s].%(ext)s"
@@ -420,6 +426,936 @@ class DownloadWorker(QThread):
         self._cancel_requested = True
         if self._ffmpeg_process and self._ffmpeg_process.poll() is None:
             self._ffmpeg_process.terminate()
+
+
+class DownloadWorkerxx(QThread):
+    progress_changed = Signal(float, str, str, str)  # percent, speed, eta, status
+    log_message = Signal(str)
+    finished_signal = Signal(bool, str, dict)
+
+    def __init__(
+        self,
+        url: str,
+        output_dir: str,
+        noplaylist: bool,
+        compression_preset: str = "Balanced",
+        cookies_from_browser: str | None = None,
+        parent=None,
+    ):
+        super().__init__(parent)
+        self.url = url
+        self.output_dir = output_dir
+        self.noplaylist = noplaylist
+        self.compression_preset = compression_preset
+        self.cookies_from_browser = cookies_from_browser
+        self._cancel_requested = False
+        self._ffmpeg_process = None
+
+    # ------------------------------------------------------------------
+    # Progress hook
+    # ------------------------------------------------------------------
+    def progress_hook(self, d):
+        if self._cancel_requested:
+            raise yt_dlp.utils.DownloadCancelled("Dibatalkan oleh pengguna")
+
+        if d["status"] == "downloading":
+            percent_str = d.get("_percent_str", "0%").strip()
+            speed = d.get("_speed_str", "N/A").strip()
+            eta = d.get("_eta_str", "N/A").strip()
+            try:
+                percent_val = float(percent_str.replace("%", "").strip())
+            except ValueError:
+                percent_val = 0.0
+            self.progress_changed.emit(percent_val, speed, eta, "Mengunduh...")
+        elif d["status"] == "finished":
+            self.progress_changed.emit(100.0, "-", "-", "Memproses file...")
+            self.log_message.emit("Unduhan selesai, memproses file...")
+
+    # ------------------------------------------------------------------
+    # Resolusi path hasil unduhan
+    # ------------------------------------------------------------------
+    def _find_downloaded_file(self, info, ydl):
+        if not isinstance(info, dict):
+            return None
+
+        candidates = [info.get("filepath"), info.get("_filename")]
+
+        try:
+            candidates.append(ydl.prepare_filename(info))
+        except Exception:
+            pass
+
+        for item in info.get("requested_downloads") or []:
+            candidates.extend([item.get("filepath"), item.get("_filename")])
+
+        for candidate in candidates:
+            if candidate and os.path.isfile(candidate):
+                return os.path.abspath(candidate)
+
+        media_id = info.get("id")
+        if media_id:
+            suffix = f"[{media_id}]"
+            for name in os.listdir(self.output_dir):
+                path = os.path.join(self.output_dir, name)
+                if (
+                    suffix in name
+                    and os.path.isfile(path)
+                    and not name.endswith((".part", ".ytdl", ".temp"))
+                ):
+                    return os.path.abspath(path)
+
+        return None
+
+    def _find_downloaded_files(self, info, ydl):
+        found = []
+        entries = info.get("entries") if isinstance(info, dict) else None
+        if entries:
+            for entry in entries:
+                path = self._find_downloaded_file(entry, ydl)
+                if path and path not in found:
+                    found.append(path)
+        else:
+            path = self._find_downloaded_file(info, ydl)
+            if path:
+                found.append(path)
+        return found
+
+    # ------------------------------------------------------------------
+    # Utilitas codec
+    # ------------------------------------------------------------------
+    def _get_video_codec(self, filepath: str) -> str:
+        ffmpeg_path = get_ffmpeg()
+        ffprobe_path = os.path.join(os.path.dirname(ffmpeg_path), "ffprobe")
+
+        if not os.path.isfile(ffprobe_path):
+            ffprobe_path = shutil.which("ffprobe")
+
+        if not ffprobe_path:
+            raise RuntimeError(
+                "FFprobe tidak ditemukan. Tidak dapat memeriksa codec video."
+            )
+
+        result = subprocess.run(
+            [
+                ffprobe_path,
+                "-v", "error",
+                "-select_streams", "v:0",
+                "-show_entries", "stream=codec_name",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                filepath,
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return result.stdout.strip().lower()
+
+    def _ensure_h264(self, filepath: str) -> str:
+        """
+        Pastikan video menggunakan codec H.264 agar kompatibel dengan QMediaPlayer.
+        Gagal keras (raise) jika konversi tidak bisa dilakukan atau hasilnya
+        bukan H.264, supaya file AV1 tidak pernah lolos ke UI.
+        """
+        codec = self._get_video_codec(filepath)  # biarkan exception naik
+        self.log_message.emit(f"Codec video terdeteksi: {codec}")
+
+        if codec == "h264":
+            self.log_message.emit(
+                "Video sudah menggunakan H.264. Konversi tidak diperlukan."
+            )
+            return filepath
+
+        if not codec:
+            raise RuntimeError(
+                "Codec video tidak terdeteksi; tidak dapat menjamin H.264."
+            )
+
+        self.log_message.emit(
+            f"Codec {codec} tidak kompatibel dengan preview. "
+            "Mengonversi ke H.264..."
+        )
+
+        ffmpeg_path = get_ffmpeg()
+        base, _ = os.path.splitext(filepath)
+        output_path = f"{base}_h264.mp4"
+
+        if os.path.exists(output_path):
+            try:
+                os.remove(output_path)
+            except OSError:
+                pass
+
+        command = [
+            ffmpeg_path,
+            "-y",
+            "-i", filepath,
+            "-map", "0:v:0",
+            "-map", "0:a?",
+            "-map_metadata", "0",
+            "-c:v", "libx264",
+            "-preset", "veryfast",
+            "-crf", "23",
+            "-pix_fmt", "yuv420p",
+            "-c:a", "copy",
+            "-movflags", "+faststart",
+            output_path,
+        ]
+
+        result = subprocess.run(command, capture_output=True, text=True)
+
+        if result.returncode != 0:
+            error = result.stderr[-2000:]
+            raise RuntimeError(f"Konversi H.264 gagal:\n{error}")
+
+        if not os.path.isfile(output_path):
+            raise RuntimeError("File hasil konversi H.264 tidak ditemukan.")
+
+        # Validasi hasil konversi benar-benar H.264
+        converted_codec = self._get_video_codec(output_path)
+        if converted_codec != "h264":
+            raise RuntimeError(
+                f"Konversi gagal menghasilkan H.264: {converted_codec}"
+            )
+
+        # Ganti file asli dengan hasil H.264
+        try:
+            os.replace(output_path, filepath)
+        except OSError:
+            try:
+                os.remove(filepath)
+                os.rename(output_path, filepath)
+            except OSError as exc:
+                raise RuntimeError(
+                    f"Gagal mengganti file asli dengan hasil H.264: {exc}"
+                )
+
+        # Verifikasi ulang file yang sudah ditimpa
+        final_codec = self._get_video_codec(filepath)
+        if final_codec != "h264":
+            raise RuntimeError(
+                f"Setelah konversi, codec file masih: {final_codec}"
+            )
+
+        self.log_message.emit("Konversi H.264 berhasil.")
+        return filepath
+
+    # ------------------------------------------------------------------
+    # Kompresi
+    # ------------------------------------------------------------------
+    def _compress_video(self, input_path):
+        preset = self.compression_preset
+        settings = COMPRESSION_PRESETS.get(preset)
+        if settings is None:
+            self.log_message.emit("Preset Original: file dibiarkan tanpa kompresi.")
+            return input_path
+
+        ffmpeg = get_ffmpeg()
+        scale, crf = settings
+        duration, audio_codec, has_video = probe_media(input_path)
+        if not has_video:
+            self.log_message.emit("File tidak memiliki stream video; kompresi dilewati.")
+            return input_path
+
+        mp4_audio_codecs = {"aac", "mp3", "ac3", "eac3", "alac"}
+        output_ext = ".mp4" if audio_codec is None or audio_codec in mp4_audio_codecs else ".mkv"
+        base = os.path.splitext(input_path)[0]
+        output_path = f"{base} [{preset}]{output_ext}"
+        temp_path = f"{base} [{preset}].processing{output_ext}"
+
+        if os.path.abspath(output_path) == os.path.abspath(input_path):
+            raise RuntimeError("Nama file output sama dengan file sumber; kompresi dibatalkan.")
+
+        if os.path.exists(output_path):
+            stem, ext = os.path.splitext(output_path)
+            counter = 2
+            while os.path.exists(f"{stem} ({counter}){ext}"):
+                counter += 1
+            output_path = f"{stem} ({counter}){ext}"
+            temp_path = f"{os.path.splitext(output_path)[0]}.processing{ext}"
+
+        vf = f"scale=trunc(iw*{scale}/2)*2:trunc(ih*{scale}/2)*2"
+        command = [
+            ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+            "-i", input_path,
+            "-map", "0:v:0", "-map", "0:a?",
+            "-map_metadata", "0", "-map_chapters", "0",
+            "-vf", vf,
+            "-c:v", "libx264", "-preset", "medium", "-crf", str(crf),
+            "-c:a", "copy",
+        ]
+        if output_ext == ".mp4":
+            command += ["-movflags", "+faststart"]
+        command += ["-progress", "pipe:1", "-nostats", temp_path]
+
+        self.log_message.emit(
+            f"Kompresi {preset}: skala {int(scale * 100)}%, CRF {crf}; "
+            f"audio {audio_codec or 'tidak ada'} dipertahankan (copy)."
+        )
+        self.progress_changed.emit(0.0, "-", "-", "Mengompres video...")
+
+        try:
+            self._ffmpeg_process = subprocess.Popen(
+                command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, bufsize=1,
+            )
+            for line in self._ffmpeg_process.stdout:
+                if self._cancel_requested:
+                    self._ffmpeg_process.terminate()
+                    raise RuntimeError("Kompresi dibatalkan oleh pengguna.")
+                line = line.strip()
+                if line.startswith("out_time_ms=") and duration > 0:
+                    try:
+                        elapsed = int(line.split("=", 1)[1]) / 1_000_000
+                        percent = min(99.0, max(0.0, elapsed / duration * 100))
+                        self.progress_changed.emit(percent, "-", "-", "Mengompres video...")
+                    except ValueError:
+                        pass
+
+            return_code = self._ffmpeg_process.wait()
+            stderr = self._ffmpeg_process.stderr.read() if self._ffmpeg_process.stderr else ""
+            if return_code != 0:
+                raise RuntimeError(f"FFmpeg gagal: {stderr[-1200:]}")
+            if not os.path.isfile(temp_path) or os.path.getsize(temp_path) == 0:
+                raise RuntimeError("FFmpeg tidak menghasilkan file output.")
+
+            os.replace(temp_path, output_path)
+            self.progress_changed.emit(100.0, "-", "-", "Kompresi selesai")
+            original_size = os.path.getsize(input_path)
+            compressed_size = os.path.getsize(output_path)
+            if original_size:
+                reduction = (1 - compressed_size / original_size) * 100
+                self.log_message.emit(
+                    f"Hasil kompresi: {output_path} "
+                    f"({compressed_size / 1024 / 1024:.2f} MB; "
+                    f"perubahan ukuran {reduction:+.1f}%)."
+                )
+            else:
+                self.log_message.emit(f"Hasil kompresi: {output_path}")
+            return output_path
+        finally:
+            self._ffmpeg_process = None
+            if os.path.exists(temp_path):
+                try:
+                    os.remove(temp_path)
+                except OSError:
+                    pass
+
+    # ------------------------------------------------------------------
+    # Run
+    # ------------------------------------------------------------------
+    def run(self):
+        os.makedirs(self.output_dir, exist_ok=True)
+
+        ydl_opts = {
+            # Longgarkan selector: biarkan yt-dlp mengunduh apa pun yang
+            # tersedia (termasuk AV1). Konversi ke H.264 dijamin oleh
+            # _ensure_h264, bukan oleh selector ini.
+            "format": (
+                "bv*[vcodec^=avc1][ext=mp4]+ba[ext=m4a]/"
+                "b[vcodec^=avc1][ext=mp4]/"
+                "bv*[vcodec^=avc1]+ba/"
+                "b[vcodec^=avc1]/"
+                "bv*+ba/b"
+            ),
+            "merge_output_format": "mp4",
+            "outtmpl": os.path.join(
+                self.output_dir,
+                "%(title).100B [%(id)s].%(ext)s"
+            ),
+            "trim_file_name": 100,
+            "sleep_interval_requests": 1,
+            "sleep_interval": 2,
+            "max_sleep_interval": 5,
+            "writethumbnail": True,
+            "embedthumbnail": True,
+            "addmetadata": True,
+            "progress_hooks": [self.progress_hook],
+            "noplaylist": self.noplaylist,
+            "ignoreerrors": False,
+            "continuedl": True,
+            "overwrites": False,
+            "verbose": False,
+            "js_runtimes": {
+                "node": {
+                    "path": (
+                        "/home/pyy/.nvm/versions/node/"
+                        "v22.23.4/bin/node"
+                    )
+                }
+            },
+            "remote_components": ["ejs:github"],
+        }
+
+        node_path = get_node()
+        if node_path:
+            ydl_opts["js_runtimes"] = {"node": {"path": node_path}}
+
+        if self.cookies_from_browser:
+            ydl_opts["cookiesfrombrowser"] = (
+                self.cookies_from_browser, None, None, None,
+            )
+            self.log_message.emit(f"Menggunakan cookie dari browser: {self.cookies_from_browser}")
+        else:
+            self.log_message.emit("Tidak menggunakan cookie browser.")
+
+        info = {}
+        success = False
+        final_path = ""
+
+        try:
+            self.log_message.emit(f"Memproses URL: {self.url}")
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(self.url, download=True)
+                downloaded_paths = self._find_downloaded_files(info, ydl) if info else []
+
+            if info and downloaded_paths:
+                self.log_message.emit(f"Unduhan berhasil: {len(downloaded_paths)} file.")
+                success = True
+
+                for index, downloaded_path in enumerate(downloaded_paths, start=1):
+                    if self._cancel_requested:
+                        success = False
+                        break
+
+                    self.log_message.emit(
+                        f"Memproses video {index}/{len(downloaded_paths)}: "
+                        f"{os.path.basename(downloaded_path)}"
+                    )
+
+                    try:
+                        # 1) Wajib H.264 untuk QMediaPlayer.
+                        processed_path = self._ensure_h264(downloaded_path)
+
+                        # 2) Kompresi opsional (hasil tetap H.264).
+                        if self.compression_preset != "Original":
+                            result_path = self._compress_video(processed_path)
+                        else:
+                            self.log_message.emit(
+                                "Preset Original dipilih; tidak ada kompresi."
+                            )
+                            result_path = processed_path
+
+                        if index == 1:
+                            final_path = result_path
+
+                    except Exception as exc:
+                        # Jangan biarkan AV1 lolos ke UI.
+                        self.log_message.emit(
+                            f"Gagal memproses video {index} "
+                            f"({type(exc).__name__}: {exc}). "
+                            "Unduhan dibatalkan agar preview tidak error."
+                        )
+                        success = False
+                        final_path = ""
+                        break
+
+                # Verifikasi akhir sebelum emit
+                if success and final_path:
+                    try:
+                        final_codec = self._get_video_codec(final_path)
+                        self.log_message.emit(
+                            f"File final untuk diputar: {final_path} "
+                            f"(codec: {final_codec})"
+                        )
+                        if final_codec != "h264":
+                            self.log_message.emit(
+                                "PERINGATAN: file final bukan H.264; "
+                                "QMediaPlayer mungkin gagal."
+                            )
+                            success = False
+                            final_path = ""
+                    except Exception as exc:
+                        self.log_message.emit(
+                            f"Verifikasi codec file final gagal: {exc}"
+                        )
+                        success = False
+                        final_path = ""
+
+            elif info:
+                self.log_message.emit("Unduhan selesai, tetapi file hasil tidak ditemukan.")
+            else:
+                self.log_message.emit("Gagal mendapatkan informasi media.")
+
+        except yt_dlp.utils.DownloadCancelled as exc:
+            self.log_message.emit(f"Unduhan dibatalkan: {exc}")
+        except yt_dlp.utils.DownloadError as exc:
+            self.log_message.emit(f"Unduhan gagal: {exc}")
+        except Exception as exc:
+            self.log_message.emit(f"Error {type(exc).__name__}: {exc}")
+
+        self.finished_signal.emit(
+            success,
+            final_path if success else "",
+            info if isinstance(info, dict) else {},
+        )
+
+    def cancel(self):
+        self._cancel_requested = True
+        if self._ffmpeg_process and self._ffmpeg_process.poll() is None:
+            self._ffmpeg_process.terminate()
+
+class DownloadWorker(QThread):
+    progress_changed = Signal(float, str, str, str)  # percent, speed, eta, status
+    log_message = Signal(str)
+    finished_signal = Signal(bool, str, dict)
+
+    def __init__(
+        self,
+        url: str,
+        output_dir: str,
+        noplaylist: bool,
+        compression_preset: str = "Balanced",
+        cookies_from_browser: str | None = None,
+        parent=None,
+    ):
+        super().__init__(parent)
+        self.url = url
+        self.output_dir = output_dir
+        self.noplaylist = noplaylist
+        self.compression_preset = compression_preset
+        self.cookies_from_browser = cookies_from_browser
+        self._cancel_requested = False
+        self._ffmpeg_process = None
+
+    # ------------------------------------------------------------------
+    # Progress hook
+    # ------------------------------------------------------------------
+    def progress_hook(self, d):
+        if self._cancel_requested:
+            raise yt_dlp.utils.DownloadCancelled("Dibatalkan oleh pengguna")
+
+        if d["status"] == "downloading":
+            percent_str = d.get("_percent_str", "0%").strip()
+            speed = d.get("_speed_str", "N/A").strip()
+            eta = d.get("_eta_str", "N/A").strip()
+            try:
+                percent_val = float(percent_str.replace("%", "").strip())
+            except ValueError:
+                percent_val = 0.0
+            self.progress_changed.emit(percent_val, speed, eta, "Mengunduh...")
+        elif d["status"] == "finished":
+            self.progress_changed.emit(100.0, "-", "-", "Memproses file...")
+            self.log_message.emit("Unduhan selesai, memproses file...")
+
+    # ------------------------------------------------------------------
+    # Resolusi path hasil unduhan
+    # ------------------------------------------------------------------
+    def _find_downloaded_file(self, info, ydl):
+        if not isinstance(info, dict):
+            return None
+
+        candidates = [info.get("filepath"), info.get("_filename")]
+
+        try:
+            candidates.append(ydl.prepare_filename(info))
+        except Exception:
+            pass
+
+        for item in info.get("requested_downloads") or []:
+            candidates.extend([item.get("filepath"), item.get("_filename")])
+
+        for candidate in candidates:
+            if candidate and os.path.isfile(candidate):
+                return os.path.abspath(candidate)
+
+        media_id = info.get("id")
+        if media_id:
+            suffix = f"[{media_id}]"
+            for name in os.listdir(self.output_dir):
+                path = os.path.join(self.output_dir, name)
+                if (
+                    suffix in name
+                    and os.path.isfile(path)
+                    and not name.endswith((".part", ".ytdl", ".temp"))
+                ):
+                    return os.path.abspath(path)
+
+        return None
+
+    def _find_downloaded_files(self, info, ydl):
+        found = []
+        entries = info.get("entries") if isinstance(info, dict) else None
+        if entries:
+            for entry in entries:
+                path = self._find_downloaded_file(entry, ydl)
+                if path and path not in found:
+                    found.append(path)
+        else:
+            path = self._find_downloaded_file(info, ydl)
+            if path:
+                found.append(path)
+        return found
+
+    # ------------------------------------------------------------------
+    # Utilitas codec
+    # ------------------------------------------------------------------
+    def _get_video_codec(self, filepath: str) -> str:
+        ffmpeg_path = get_ffmpeg()
+        ffprobe_path = os.path.join(os.path.dirname(ffmpeg_path), "ffprobe")
+
+        if not os.path.isfile(ffprobe_path):
+            ffprobe_path = shutil.which("ffprobe")
+
+        if not ffprobe_path:
+            raise RuntimeError(
+                "FFprobe tidak ditemukan. Tidak dapat memeriksa codec video."
+            )
+
+        result = subprocess.run(
+            [
+                ffprobe_path,
+                "-v", "error",
+                "-select_streams", "v:0",
+                "-show_entries", "stream=codec_name",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                filepath,
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return result.stdout.strip().lower()
+
+    def _ensure_h264(self, filepath: str) -> str:
+        """
+        Konversi video non-H.264 menjadi MP4 H.264.
+        File asli tetap dipertahankan.
+        """
+
+        codec = self._get_video_codec(filepath)
+        self.log_message.emit(f"Codec video terdeteksi: {codec}")
+
+        if codec == "h264":
+            self.log_message.emit(
+                "Video sudah menggunakan H.264. Konversi tidak diperlukan."
+            )
+            return filepath
+
+        if not codec:
+            raise RuntimeError(
+                "Codec video tidak terdeteksi."
+            )
+
+        self.log_message.emit(
+            f"Codec {codec} tidak kompatibel dengan preview. "
+            "Mengonversi ke H.264..."
+        )
+
+        ffmpeg_path = get_ffmpeg()
+
+        base, _ = os.path.splitext(filepath)
+        output_path = f"{base}_h264.mp4"
+
+        if os.path.exists(output_path):
+            os.remove(output_path)
+
+        command = [
+            ffmpeg_path,
+            "-y",
+            "-i", filepath,
+
+            "-map", "0:v:0",
+            "-map", "0:a?",
+
+            "-map_metadata", "0",
+
+            "-c:v", "libx264",
+            "-preset", "veryfast",
+            "-crf", "23",
+            "-pix_fmt", "yuv420p",
+            "-tag:v", "avc1",
+
+            "-c:a", "copy",
+
+            "-movflags", "+faststart",
+
+            output_path,
+        ]
+
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True
+        )
+
+        if result.returncode != 0:
+            raise RuntimeError(
+                f"Konversi H.264 gagal:\n{result.stderr[-2000:]}"
+            )
+
+        if not os.path.isfile(output_path):
+            raise RuntimeError(
+                "File hasil konversi H.264 tidak ditemukan."
+            )
+
+        converted_codec = self._get_video_codec(output_path)
+
+        if converted_codec != "h264":
+            raise RuntimeError(
+                f"Konversi gagal menghasilkan H.264: {converted_codec}"
+            )
+
+        self.log_message.emit(
+            f"Konversi H.264 berhasil: {output_path}"
+        )
+
+        return output_path
+
+    # ------------------------------------------------------------------
+    # Kompresi
+    # ------------------------------------------------------------------
+    def _compress_video(self, input_path):
+        preset = self.compression_preset
+        settings = COMPRESSION_PRESETS.get(preset)
+        if settings is None:
+            self.log_message.emit("Preset Original: file dibiarkan tanpa kompresi.")
+            return input_path
+
+        ffmpeg = get_ffmpeg()
+        scale, crf = settings
+        duration, audio_codec, has_video = probe_media(input_path)
+        if not has_video:
+            self.log_message.emit("File tidak memiliki stream video; kompresi dilewati.")
+            return input_path
+
+        mp4_audio_codecs = {"aac", "mp3", "ac3", "eac3", "alac"}
+        output_ext = ".mp4" if audio_codec is None or audio_codec in mp4_audio_codecs else ".mkv"
+        base = os.path.splitext(input_path)[0]
+        output_path = f"{base} [{preset}]{output_ext}"
+        temp_path = f"{base} [{preset}].processing{output_ext}"
+
+        if os.path.abspath(output_path) == os.path.abspath(input_path):
+            raise RuntimeError("Nama file output sama dengan file sumber; kompresi dibatalkan.")
+
+        if os.path.exists(output_path):
+            stem, ext = os.path.splitext(output_path)
+            counter = 2
+            while os.path.exists(f"{stem} ({counter}){ext}"):
+                counter += 1
+            output_path = f"{stem} ({counter}){ext}"
+            temp_path = f"{os.path.splitext(output_path)[0]}.processing{ext}"
+
+        vf = f"scale=trunc(iw*{scale}/2)*2:trunc(ih*{scale}/2)*2"
+        command = [
+            ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+            "-i", input_path,
+            "-map", "0:v:0", "-map", "0:a?",
+            "-map_metadata", "0", "-map_chapters", "0",
+            "-vf", vf,
+            "-c:v", "libx264", "-preset", "medium", "-crf", str(crf),
+            "-c:a", "copy",
+        ]
+        if output_ext == ".mp4":
+            command += ["-movflags", "+faststart"]
+        command += ["-progress", "pipe:1", "-nostats", temp_path]
+
+        self.log_message.emit(
+            f"Kompresi {preset}: skala {int(scale * 100)}%, CRF {crf}; "
+            f"audio {audio_codec or 'tidak ada'} dipertahankan (copy)."
+        )
+        self.progress_changed.emit(0.0, "-", "-", "Mengompres video...")
+
+        try:
+            self._ffmpeg_process = subprocess.Popen(
+                command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, bufsize=1,
+            )
+            for line in self._ffmpeg_process.stdout:
+                if self._cancel_requested:
+                    self._ffmpeg_process.terminate()
+                    raise RuntimeError("Kompresi dibatalkan oleh pengguna.")
+                line = line.strip()
+                if line.startswith("out_time_ms=") and duration > 0:
+                    try:
+                        elapsed = int(line.split("=", 1)[1]) / 1_000_000
+                        percent = min(99.0, max(0.0, elapsed / duration * 100))
+                        self.progress_changed.emit(percent, "-", "-", "Mengompres video...")
+                    except ValueError:
+                        pass
+
+            return_code = self._ffmpeg_process.wait()
+            stderr = self._ffmpeg_process.stderr.read() if self._ffmpeg_process.stderr else ""
+            if return_code != 0:
+                raise RuntimeError(f"FFmpeg gagal: {stderr[-1200:]}")
+            if not os.path.isfile(temp_path) or os.path.getsize(temp_path) == 0:
+                raise RuntimeError("FFmpeg tidak menghasilkan file output.")
+
+            os.replace(temp_path, output_path)
+            self.progress_changed.emit(100.0, "-", "-", "Kompresi selesai")
+            original_size = os.path.getsize(input_path)
+            compressed_size = os.path.getsize(output_path)
+            if original_size:
+                reduction = (1 - compressed_size / original_size) * 100
+                self.log_message.emit(
+                    f"Hasil kompresi: {output_path} "
+                    f"({compressed_size / 1024 / 1024:.2f} MB; "
+                    f"perubahan ukuran {reduction:+.1f}%)."
+                )
+            else:
+                self.log_message.emit(f"Hasil kompresi: {output_path}")
+            return output_path
+        finally:
+            self._ffmpeg_process = None
+            if os.path.exists(temp_path):
+                try:
+                    os.remove(temp_path)
+                except OSError:
+                    pass
+
+    # ------------------------------------------------------------------
+    # Run
+    # ------------------------------------------------------------------
+    def run(self):
+        os.makedirs(self.output_dir, exist_ok=True)
+
+        ydl_opts = {
+            # Longgarkan selector: biarkan yt-dlp mengunduh apa pun yang
+            # tersedia (termasuk AV1). Konversi ke H.264 dijamin oleh
+            # _ensure_h264, bukan oleh selector ini.
+            "format": (
+                "bv*[vcodec^=avc1][ext=mp4]+ba[ext=m4a]/"
+                "b[vcodec^=avc1][ext=mp4]/"
+                "bv*[vcodec^=avc1]+ba/"
+                "b[vcodec^=avc1]/"
+                "bv*+ba/b"
+            ),
+            "merge_output_format": "mp4",
+            "outtmpl": os.path.join(
+                self.output_dir,
+                "%(title).100B [%(id)s].%(ext)s"
+            ),
+            "trim_file_name": 100,
+            "sleep_interval_requests": 1,
+            "sleep_interval": 2,
+            "max_sleep_interval": 5,
+            "writethumbnail": True,
+            "embedthumbnail": True,
+            "addmetadata": True,
+            "progress_hooks": [self.progress_hook],
+            "noplaylist": self.noplaylist,
+            "ignoreerrors": False,
+            "continuedl": True,
+            "overwrites": False,
+            "verbose": False,
+            "js_runtimes": {
+                "node": {
+                    "path": (
+                        "/home/pyy/.nvm/versions/node/"
+                        "v22.23.4/bin/node"
+                    )
+                }
+            },
+            "remote_components": ["ejs:github"],
+        }
+
+        node_path = get_node()
+        if node_path:
+            ydl_opts["js_runtimes"] = {"node": {"path": node_path}}
+
+        if self.cookies_from_browser:
+            ydl_opts["cookiesfrombrowser"] = (
+                self.cookies_from_browser, None, None, None,
+            )
+            self.log_message.emit(f"Menggunakan cookie dari browser: {self.cookies_from_browser}")
+        else:
+            self.log_message.emit("Tidak menggunakan cookie browser.")
+
+        info = {}
+        success = False
+        final_path = ""
+
+        try:
+            self.log_message.emit(f"Memproses URL: {self.url}")
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(self.url, download=True)
+                downloaded_paths = self._find_downloaded_files(info, ydl) if info else []
+
+            if info and downloaded_paths:
+                self.log_message.emit(f"Unduhan berhasil: {len(downloaded_paths)} file.")
+                success = True
+
+                for index, downloaded_path in enumerate(downloaded_paths, start=1):
+                    if self._cancel_requested:
+                        success = False
+                        break
+
+                    self.log_message.emit(
+                        f"Memproses video {index}/{len(downloaded_paths)}: "
+                        f"{os.path.basename(downloaded_path)}"
+                    )
+
+                    try:
+                        # 1) Wajib H.264 untuk QMediaPlayer.
+                        processed_path = self._ensure_h264(downloaded_path)
+
+                        # 2) Kompresi opsional (hasil tetap H.264).
+                        if self.compression_preset != "Original":
+                            result_path = self._compress_video(processed_path)
+                        else:
+                            self.log_message.emit(
+                                "Preset Original dipilih; tidak ada kompresi."
+                            )
+                            result_path = processed_path
+
+                        if index == 1:
+                            final_path = result_path
+
+                    except Exception as exc:
+                        # Jangan biarkan AV1 lolos ke UI.
+                        self.log_message.emit(
+                            f"Gagal memproses video {index} "
+                            f"({type(exc).__name__}: {exc}). "
+                            "Unduhan dibatalkan agar preview tidak error."
+                        )
+                        success = False
+                        final_path = ""
+                        break
+
+                # Verifikasi akhir sebelum emit
+                if success and final_path:
+                    try:
+                        final_codec = self._get_video_codec(final_path)
+                        self.log_message.emit(
+                            f"File final untuk diputar: {final_path} "
+                            f"(codec: {final_codec})"
+                        )
+                        if final_codec != "h264":
+                            self.log_message.emit(
+                                "PERINGATAN: file final bukan H.264; "
+                                "QMediaPlayer mungkin gagal."
+                            )
+                            success = False
+                            final_path = ""
+                    except Exception as exc:
+                        self.log_message.emit(
+                            f"Verifikasi codec file final gagal: {exc}"
+                        )
+                        success = False
+                        final_path = ""
+
+            elif info:
+                self.log_message.emit("Unduhan selesai, tetapi file hasil tidak ditemukan.")
+            else:
+                self.log_message.emit("Gagal mendapatkan informasi media.")
+
+        except yt_dlp.utils.DownloadCancelled as exc:
+            self.log_message.emit(f"Unduhan dibatalkan: {exc}")
+        except yt_dlp.utils.DownloadError as exc:
+            self.log_message.emit(f"Unduhan gagal: {exc}")
+        except Exception as exc:
+            self.log_message.emit(f"Error {type(exc).__name__}: {exc}")
+
+        self.finished_signal.emit(
+            success,
+            final_path if success else "",
+            info if isinstance(info, dict) else {},
+        )
+
+    def cancel(self):
+        self._cancel_requested = True
+        if self._ffmpeg_process and self._ffmpeg_process.poll() is None:
+            self._ffmpeg_process.terminate()
+
 
 class ClipCraftDownloadWorker(QThread):
     progress_changed = Signal(float, str, str, str)
@@ -759,7 +1695,7 @@ def _sanitize_stem(name: str, max_len: int = _MAX_STEM_LEN) -> str:
 class CompressWorker(QThread):
     progress_changed = Signal(float, str, str, str)
     log_message = Signal(str)
-    finished_signal = Signal(bool, str, dict)
+    finished_signal = Signal(bool, str)
 
     def __init__(self, input_path: str, output_dir: str,
                  compression_preset: str = "Balanced", parent=None):
@@ -1040,7 +1976,7 @@ class CutterWorker(QThread):
 class TextBurnInWorker(QThread):
     progress_changed = Signal(float, str, str, str)
     log_message = Signal(str)
-    finished_signal = Signal(bool, str, dict)
+    finished_signal = Signal(bool, str)
 
     def __init__(
         self,

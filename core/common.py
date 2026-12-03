@@ -108,7 +108,7 @@ QPushButton#navBtn:checked {
 
 /* ---- Pages area: ikut rounded kanan bawah ---- */
 QStackedWidget {
-    background-color: transparent;
+    background-color: rgba(10,10,40,0.5);
     border-bottom-right-radius: 12px;
 }
 
@@ -372,6 +372,6 @@ QGroupBox::title {
 
 /* ---- Widget pembungkus di dalam page ---- */
 QWidget#settingsPage {
-    background: transparent;
+    background: rgba(10,10,40,0.5);
 }
 """
