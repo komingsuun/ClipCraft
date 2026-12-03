@@ -83,15 +83,15 @@ class MainWindow(QMainWindow):
 
         side_layout.addWidget(brand)
 
+        self.btn_cutter = self._nav_button("Video Cutter")
         self.btn_downloader = self._nav_button("Downloader")
         self.btn_compression = self._nav_button("Video Compression")
-        self.btn_cutter = self._nav_button("Video Cutter")
         self.btn_settings = self._nav_button("Settings")
 
         for b in (
+            self.btn_cutter,
             self.btn_downloader,
             self.btn_compression,
-            self.btn_cutter,
             self.btn_settings
         ):
             side_layout.addWidget(b)
@@ -106,15 +106,16 @@ class MainWindow(QMainWindow):
         # ==== Pages ====
         self.pages = QStackedWidget()
 
+        self.page_cutter = CutterPage()
         self.page_downloader = DownloaderPage()
         self.page_compression = CompressionPage()
-        self.page_cutter = CutterPage()
+        self.page_cutter.navigate_to_menu.connect(self._navigate_menu)
         self.page_settings = SettingsPage()
 
         for p in (
+            self.page_cutter,
             self.page_downloader,
             self.page_compression,
-            self.page_cutter,
             self.page_settings
         ):
             self.pages.addWidget(p)
@@ -125,21 +126,22 @@ class MainWindow(QMainWindow):
         self.size_grip = QSizeGrip(self.root_frame)
 
         # ==== Navigation ====
+        self.btn_cutter.clicked.connect(
+            lambda: self._go(0, self.btn_cutter)
+        )
         self.btn_downloader.clicked.connect(
-            lambda: self._go(0, self.btn_downloader)
+            lambda: self._go(1, self.btn_downloader)
         )
         self.btn_compression.clicked.connect(
-            lambda: self._go(1, self.btn_compression)
-        )
-        self.btn_cutter.clicked.connect(
-            lambda: self._go(2, self.btn_cutter)
+            lambda: self._go(2, self.btn_compression)
         )
         self.btn_settings.clicked.connect(
             lambda: self._go(3, self.btn_settings)
         )
+        self._go(0, self.btn_cutter)
 
-        self._go(0, self.btn_downloader)
-
+    def _navigate_menu(self):
+        self._go(2, self.btn_compression)
 
     def _center_on_screen(self):
         screen = (
@@ -215,9 +217,9 @@ class MainWindow(QMainWindow):
         if active and load_config()["ui"]["confirm_on_exit"]:
             reply = QMessageBox.question(
                 self,
-                "Konfirmasi",
-                f"Proses masih berjalan ({', '.join(active)}). "
-                "Batalkan dan keluar?",
+                "Confirmation",
+                f"Process still running ({', '.join(active)}). "
+                "Cancel and quit?",
                 QMessageBox.StandardButton.Yes
                 | QMessageBox.StandardButton.No,
             )

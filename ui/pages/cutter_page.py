@@ -3,12 +3,10 @@ import sys
 
 from PySide6 import QtCore, QtWidgets
 from PySide6.QtCore import Qt, QTimer, QSize
-from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
     QLineEdit, QMessageBox, QProgressBar, QPushButton,
-    QVBoxLayout, QWidget, QSizePolicy, QDialog, QToolBar, QToolButton,
-)
+    QVBoxLayout, QWidget, QSizePolicy, QDialog, QToolBar, )
 
 from core.common import STYLESHEET
 from core.config import load_config
@@ -16,13 +14,13 @@ from core.downloader import COOKIE_BROWSERS
 from core.ffmpeg import probe_media
 from core.segment_workers import HeatmapCheckWorker, MostPlayedDownloadWorker
 from core.video_cutter import ensure_cut_dir
-from core.workers import CutterWorker, TextBurnInWorker, ThumbnailWorker, DownloadWorker, ClipCraftDownloadWorker
+from core.workers import CutterWorker, TextBurnInWorker, ThumbnailWorker, ClipCraftDownloadWorker
 from ui.widgets.custom_title_bar import CustomTitleBar
 from ui.widgets.log_widget import LogWidget
+from ui.widgets.text_edit_dialog import TextEditDialog
+from ui.widgets.text_item import TextItem
 from ui.widgets.timeline_widget import TimelineWidget
 from ui.widgets.video_preview_widget import VideoPreviewWidget
-from ui.widgets.text_item import TextItem
-from ui.widgets.text_edit_dialog import TextEditDialog
 
 
 def _parse_time(text: str) -> float:
@@ -36,7 +34,7 @@ def _parse_time(text: str) -> float:
         return int(parts[0]) * 60 + float(parts[1])
     if len(parts) == 3:
         return int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2])
-    raise ValueError("format waktu tidak dikenal")
+    raise ValueError("invalid time format")
 
 def _fmt_time(seconds: float) -> str:
     seconds = max(0.0, float(seconds))
@@ -80,16 +78,16 @@ class DownloadByUrlDialog(QDialog):
 
     # ------------------------------------------------------------------ UI
     def _build_ui(self, cfg):
-        main_frame = QFrame()
+        main_frame = QFrame(self)
         main_frame.setFrameShape(QFrame.Shape.StyledPanel)
         main_frame.setFrameShadow(QFrame.Shadow.Raised)
 
         main_layout = QVBoxLayout(main_frame)
-        main_layout.setContentsMargins(10, 0, 10, 0)
-        main_layout.setSpacing(0)
+        # main_layout.setContentsMargins(10, 0, 10, 0)
+        # main_layout.setSpacing(0)
 
         self._title_bar = CustomTitleBar(self, title="ClipCraft | Cutter for video URL", only_close=True)
-        self._title_bar.setStyleSheet("font-size: 16px; font-weight: 600;")
+        # self._title_bar.setStyleSheet("font-size: 16px; font-weight: 600;")
         main_layout.addWidget(self._title_bar)
 
         # ---------------- Body ----------------
@@ -101,80 +99,86 @@ class DownloadByUrlDialog(QDialog):
             "background-color: rgb(30, 30, 30); padding: 10px;"
         )
         body = QVBoxLayout(frame)
-        body.setContentsMargins(0, 20, 0, 0)
-        body.setSpacing(10)
+        body.setContentsMargins(0, 10, 0, 0)
+        body.setSpacing(0)
 
         # URL
         url_row = QHBoxLayout()
+        url_row.setContentsMargins(0,0,0,0)
+        url_row.setSpacing(10)
         label_url = QLabel("URL Video")
         label_url.setObjectName("label_input_url")
         label_url.setStyleSheet("background-color: transparent; border: 1px")
         url_row.addWidget(label_url)
 
         self.input_url = QLineEdit(frame)
+        self.input_url.setPlaceholderText("🔗 Copy paste video URL here...")
         self.input_url.setObjectName("input_url")
         self.input_url.setMinimumWidth(400)
-        self.input_url.setMinimumSize(QtCore.QSize(400, 40))
-        self.input_url.setStyleSheet ("""
-            /* ===== QLineEdit normal ===== */
-            QLineEdit {
-                background-color: #2b2b2b;
-                color: #e0e0e0;
-                border: 1px solid #555555;
-                border-radius: 4px;
-                padding: 4px 8px;
-                selection-background-color: #4a90d9;
-                selection-color: #ffffff;
-                placeholder-text-color: #888888;   /* Qt 5.12+ */
-            }
-            
-            /* ===== Hover ===== */
-            QLineEdit:hover {
-                border: 1px solid #6a9fb5;
-            }
-            
-            /* ===== Fokus ===== */
-            QLineEdit:focus {
-                border: 1px solid #4a90d9;
-                background-color: #2f2f2f;
-            }
-            
-            /* ===== Disabled ===== */
-            QLineEdit:disabled {
-                background-color: #1e1e1e;
-                color: #666666;
-                border: 1px solid #3a3a3a;
-            }
-            
-            /* ===== Read-only ===== */
-            QLineEdit:read-only {
-                background-color: #262626;
-                color: #b0b0b0;
-                border: 1px solid #444444;
-            }
-            
-            /* ===== Placeholder (fallback kalau versi Qt lama) ===== */
-            QLineEdit[echoMode="0"] {
-                /* tidak bisa styling placeholder langsung di versi lama,
-                   tapi properti di atas sudah cukup untuk Qt baru */
-            }
-            
-            /* ===== QLineEdit dengan clear button ===== */
-            QLineEdit QToolButton {
-                background: transparent;
-                border: none;
-                padding: 0;
-            }
-            
-            QLineEdit QToolButton:hover {
-                background-color: #3d3d3d;
-                border-radius: 3px;
-            }
-            
-            /* ===== QLineEdit dengan icon/action di dalam (misal search) ===== */
-            QLineEdit QToolButton:pressed {
-                background-color: #4a90d9;
-            }""")
+        self.input_url.setMinimumHeight(40)
+        self.input_url.setStyleSheet("""
+                    /* ===== QLineEdit normal ===== */
+                    QLineEdit {
+                        background-color: #273449;
+                        color: #e2e8f0;
+                        border: 1px solid #334155;
+                        border-radius: 4px;
+                        padding: 4px 8px;
+                        selection-background-color: #3b82f6;
+                        selection-color: #ffffff;
+                        placeholder-text-color: orange;   /* Qt 5.12+ */
+                        font-weight: 600;
+                        font-size: 14px;
+                    }
+
+                    /* ===== Hover ===== */
+                    QLineEdit:hover {
+                        border: 1px solid #475569;
+                        background-color: #2d3b52;
+                    }
+
+                    /* ===== Fokus ===== */
+                    QLineEdit:focus {
+                        border: 1px solid #3b82f6;
+                        background-color: #2d3b52;
+                    }
+
+                    /* ===== Disabled ===== */
+                    QLineEdit:disabled {
+                        background-color: #1a2333;
+                        color: #64748b;
+                        border: 1px solid #263244;
+                    }
+
+                    /* ===== Read-only ===== */
+                    QLineEdit:read-only {
+                        background-color: #1f2a3c;
+                        color: #94a3b8;
+                        border: 1px solid #2c3a50;
+                    }
+
+                    /* ===== Placeholder (fallback kalau versi Qt lama) ===== */
+                    QLineEdit[echoMode="0"] {
+                        /* tidak bisa styling placeholder langsung di versi lama,
+                           tapi properti di atas sudah cukup untuk Qt baru */
+                    }
+
+                    /* ===== QLineEdit dengan clear button ===== */
+                    QLineEdit QToolButton {
+                        background: transparent;
+                        border: none;
+                        padding: 0;
+                    }
+
+                    QLineEdit QToolButton:hover {
+                        background-color: #364660;
+                        border-radius: 3px;
+                    }
+
+                    /* ===== QLineEdit dengan icon/action di dalam (misal search) ===== */
+                    QLineEdit QToolButton:pressed {
+                        background-color: #4a90d9;
+                    }""")
         self.input_url.returnPressed.connect(self.download)
         url_row.addWidget(self.input_url, stretch=1)
         body.addLayout(url_row)
@@ -183,258 +187,267 @@ class DownloadByUrlDialog(QDialog):
         opt_row = QHBoxLayout()
         opt_row.addWidget(self._label("Cookie Browser"))
         self.cookies_combo = QtWidgets.QComboBox()
-        self.cookies_combo.setStyleSheet("""
-        /* ===== Kotak QComboBox ===== */
-        QComboBox {
-            background-color: #2b2b2b;
-            color: #e0e0e0;
-            border: 1px solid #555555;
-            border-radius: 4px;
-            padding: 4px 20px 4px 8px;   /* ruang kanan untuk panah */
-            min-width: 6em;
-        }
-
-        QComboBox:hover {
-            border: 1px solid #6a9fb5;
-        }
-
-        QComboBox:focus {
-            border: 1px solid #4a90d9;
-        }
-
-        QComboBox:disabled {
-            background-color: #1e1e1e;
-            color: #666666;
-            border: 1px solid #3a3a3a;
-        }
-
-        /* ===== Tombol dropdown ===== */
-        QComboBox::drop-down {
-            subcontrol-origin: padding;
-            subcontrol-position: top right;
-            width: 20px;
-            border-left: 1px solid #555555;
-            background-color: #333333;
-            border-top-right-radius: 4px;
-            border-bottom-right-radius: 4px;
-        }
-
-        QComboBox::drop-down:hover {
-            background-color: #3d3d3d;
-        }
-
-        /* ===== Panah dropdown ===== */
-        QComboBox::down-arrow {
-            /* pakai gambar sendiri, atau biarkan default dengan warna terang */
-            image: url(assets/down_arrow.svg);
-            width: 10px;
-            height: 10px;
-        }
-
-        QComboBox::down-arrow:disabled {
-            image: url(assets/down_arrow.svg);
-        }
-
-        /* ===== Teks placeholder (saat editable) ===== */
-        QComboBox[editable="true"] {
-            placeholder-text-color: #888888;
-        }
-
-        /* ===== Daftar dropdown (popup item) ===== */
-        QComboBox QAbstractItemView {
-            background-color: #2b2b2b;
-            color: #e0e0e0;
-            border: 1px solid #555555;
-            border-radius: 4px;
-            selection-background-color: #4a90d9;  /* item terpilih */
-            selection-color: #ffffff;
-            outline: none;                         /* hilangkan dotted focus */
-            padding: 2px;
-        }
-
-        /* ===== Item di dalam daftar dropdown ===== */
-        QComboBox QAbstractItemView::item {
-            height: 28px;
-            padding-left: 8px;
-            padding-right: 8px;
-            border-radius: 3px;
-        }
-
-        QComboBox QAbstractItemView::item:hover {
-            background-color: #3d3d3d;
-        }
-
-        QComboBox QAbstractItemView::item:selected {
-            background-color: #4a90d9;
-            color: #ffffff;
-        }
-
-        /* ===== Scrollbar vertikal di popup (opsional, biar konsisten dark) ===== */
-        QComboBox QAbstractItemView QScrollBar:vertical {
-            background: #2b2b2b;
-            width: 10px;
-            margin: 0;
-            border: none;
-        }
-
-        QComboBox QAbstractItemView QScrollBar::handle:vertical {
-            background: #555555;
-            min-height: 20px;
-            border-radius: 5px;
-        }
-
-        QComboBox QAbstractItemView QScrollBar::handle:vertical:hover {
-            background: #6a6a6a;
-        }
-
-        QComboBox QAbstractItemView QScrollBar::add-line:vertical,
-        QComboBox QAbstractItemView QScrollBar::sub-line:vertical {
-            height: 0;
-        }
-
-        QComboBox QAbstractItemView QScrollBar::add-page:vertical,
-        QComboBox QAbstractItemView QScrollBar::sub-page:vertical {
-            background: none;
-        }
-        """)
         for label, value in COOKIE_BROWSERS:
             self.cookies_combo.addItem(label, value)
         idx = self.cookies_combo.findData(
             cfg["downloader"]["cookies_browser"]
         )
         self.cookies_combo.setCurrentIndex(max(0, idx))
-        self.cookies_combo.setMinimumWidth(230)
-        self.cookies_combo.setMaximumSize(QtCore.QSize(230, 40))
+        self.cookies_combo.setMinimumWidth(160)
+        self.cookies_combo.setStyleSheet("""
+                    /* ===== Kotak QComboBox ===== */
+                    QComboBox {
+                        background-color: #273449;
+                        color: #e2e8f0;
+                        border: 1px solid #334155;
+                        border-radius: 4px;
+                        padding: 4px 20px 4px 8px;   /* ruang kanan untuk panah */
+                        min-width: 6em;
+                    }
+
+                    QComboBox:hover {
+                        border: 1px solid #475569;
+                        background-color: #2d3b52;
+                    }
+
+                    QComboBox:focus {
+                        border: 1px solid #3b82f6;
+                    }
+
+                    QComboBox:disabled {
+                        background-color: #1a2333;
+                        color: #64748b;
+                        border: 1px solid #263244;
+                    }
+
+                    /* ===== Tombol dropdown ===== */
+                    QComboBox::drop-down {
+                        subcontrol-origin: padding;
+                        subcontrol-position: top right;
+                        width: 20px;
+                        border-left: 1px solid #334155;
+                        background-color: #2d3b52;
+                        border-top-right-radius: 4px;
+                        border-bottom-right-radius: 4px;
+                    }
+
+                    QComboBox::drop-down:hover {
+                        background-color: #364660;
+                    }
+
+                    /* ===== Panah dropdown ===== */
+                    QComboBox::down-arrow {
+                        /* pakai gambar sendiri, atau biarkan default dengan warna terang */
+                        image: url(assets/down_arrow.svg);
+                        width: 10px;
+                        height: 10px;
+                    }
+
+                    QComboBox::down-arrow:disabled {
+                        image: url(assets/down_arrow.svg);
+                    }
+
+                    /* ===== Teks placeholder (saat editable) ===== */
+                    QComboBox[editable="true"] {
+                        placeholder-text-color: #64748b;
+                    }
+
+                    /* ===== Daftar dropdown (popup item) ===== */
+                    QComboBox QAbstractItemView {
+                        background-color: #1e293b;
+                        color: #e2e8f0;
+                        border: 1px solid #334155;
+                        border-radius: 4px;
+                        selection-background-color: #3b82f6;  /* item terpilih */
+                        selection-color: #ffffff;
+                        outline: none;                         /* hilangkan dotted focus */
+                        padding: 2px;
+                    }
+
+                    /* ===== Item di dalam daftar dropdown ===== */
+                    QComboBox QAbstractItemView::item {
+                        background-color: #1e293b;
+                        color: #e2e8f0;
+                        border: 1px solid #334155;
+                        border-radius: 8px;
+                        selection-background-color: #3b82f6;
+                        selection-color: #ffffff;
+                        outline: none;
+                        padding: 4px;
+                    }
+
+                    QComboBox QAbstractItemView::item:hover {
+                        background-color: #3d3d3d;
+                    }
+
+                    QComboBox QAbstractItemView::item:selected {
+                        background-color: #4a90d9;
+                        color: #ffffff;
+                    }
+
+                    /* ===== Scrollbar vertikal di popup (opsional, biar konsisten dark) ===== */
+                    QComboBox QAbstractItemView QScrollBar:vertical {
+                        background: #2b2b2b;
+                        width: 10px;
+                        margin: 0;
+                        border: none;
+                    }
+
+                    QComboBox QAbstractItemView QScrollBar::handle:vertical {
+                        background: #555555;
+                        min-height: 20px;
+                        border-radius: 5px;
+                    }
+
+                    QComboBox QAbstractItemView QScrollBar::handle:vertical:hover {
+                        background: #6a6a6a;
+                    }
+
+                    QComboBox QAbstractItemView QScrollBar::add-line:vertical,
+                    QComboBox QAbstractItemView QScrollBar::sub-line:vertical {
+                        height: 0;
+                    }
+
+                    QComboBox QAbstractItemView QScrollBar::add-page:vertical,
+                    QComboBox QAbstractItemView QScrollBar::sub-page:vertical {
+                        background: none;
+                    }
+                    """)
         opt_row.addWidget(self.cookies_combo)
 
-        opt_row.setContentsMargins(0, 5, 0, 5)
-        opt_row.addWidget(self._label("Kualitas"))
+        opt_row.setContentsMargins(0, 10, 0, 10)
+        opt_row.setSpacing(10)
+        opt_row.addWidget(self._label("Quality"))
         self.compression_combo = QtWidgets.QComboBox()
+        self.compression_combo.addItem("Original — no compression", "Original")
+        self.compression_combo.addItem("High — high quality", "High")
+        self.compression_combo.addItem("Balanced — recommended", "Balanced")
+        self.compression_combo.addItem("Compact — smaller size", "Compact")
+        self.compression_combo.addItem("Small — minimum size", "Small")
         self.compression_combo.setStyleSheet("""
-        /* ===== Kotak QComboBox ===== */
-        QComboBox {
-            background-color: #2b2b2b;
-            color: #e0e0e0;
-            border: 1px solid #555555;
-            border-radius: 4px;
-            padding: 4px 20px 4px 8px;   /* ruang kanan untuk panah */
-            min-width: 6em;
-        }
-        
-        QComboBox:hover {
-            border: 1px solid #6a9fb5;
-        }
-        
-        QComboBox:focus {
-            border: 1px solid #4a90d9;
-        }
-        
-        QComboBox:disabled {
-            background-color: #1e1e1e;
-            color: #666666;
-            border: 1px solid #3a3a3a;
-        }
-        
-        /* ===== Tombol dropdown ===== */
-        QComboBox::drop-down {
-            subcontrol-origin: padding;
-            subcontrol-position: top right;
-            width: 20px;
-            border-left: 1px solid #555555;
-            background-color: #333333;
-            border-top-right-radius: 4px;
-            border-bottom-right-radius: 4px;
-        }
-        
-        QComboBox::drop-down:hover {
-            background-color: #3d3d3d;
-        }
-        
-        /* ===== Panah dropdown ===== */
-        QComboBox::down-arrow {
-            /* pakai gambar sendiri, atau biarkan default dengan warna terang */
-            image: url(assets/down_arrow.svg);
-            width: 10px;
-            height: 10px;
-        }
-        
-        QComboBox::down-arrow:disabled {
-            image: url(assets/down_arrow.svg);
-        }
-        
-        /* ===== Teks placeholder (saat editable) ===== */
-        QComboBox[editable="true"] {
-            placeholder-text-color: #888888;
-        }
-        
-        /* ===== Daftar dropdown (popup item) ===== */
-        QComboBox QAbstractItemView {
-            background-color: #2b2b2b;
-            color: #e0e0e0;
-            border: 1px solid #555555;
-            border-radius: 4px;
-            selection-background-color: #4a90d9;  /* item terpilih */
-            selection-color: #ffffff;
-            outline: none;                         /* hilangkan dotted focus */
-            padding: 2px;
-        }
-        
-        /* ===== Item di dalam daftar dropdown ===== */
-        QComboBox QAbstractItemView::item {
-            height: 28px;
-            padding-left: 8px;
-            padding-right: 8px;
-            border-radius: 3px;
-        }
-        
-        QComboBox QAbstractItemView::item:hover {
-            background-color: #3d3d3d;
-        }
-        
-        QComboBox QAbstractItemView::item:selected {
-            background-color: #4a90d9;
-            color: #ffffff;
-        }
-        
-        /* ===== Scrollbar vertikal di popup (opsional, biar konsisten dark) ===== */
-        QComboBox QAbstractItemView QScrollBar:vertical {
-            background: #2b2b2b;
-            width: 10px;
-            margin: 0;
-            border: none;
-        }
-        
-        QComboBox QAbstractItemView QScrollBar::handle:vertical {
-            background: #555555;
-            min-height: 20px;
-            border-radius: 5px;
-        }
-        
-        QComboBox QAbstractItemView QScrollBar::handle:vertical:hover {
-            background: #6a6a6a;
-        }
-        
-        QComboBox QAbstractItemView QScrollBar::add-line:vertical,
-        QComboBox QAbstractItemView QScrollBar::sub-line:vertical {
-            height: 0;
-        }
-        
-        QComboBox QAbstractItemView QScrollBar::add-page:vertical,
-        QComboBox QAbstractItemView QScrollBar::sub-page:vertical {
-            background: none;
-        }
-        """)
-        self.compression_combo.addItem("Original — tanpa kompresi", "Original")
-        self.compression_combo.addItem("High — kualitas tinggi", "High")
-        self.compression_combo.addItem("Balanced — rekomendasi", "Balanced")
-        self.compression_combo.addItem("Compact — ukuran lebih kecil", "Compact")
-        self.compression_combo.addItem("Small — ukuran minimal", "Small")
+                    /* ===== Kotak QComboBox ===== */
+                    QComboBox {
+                        background-color: #273449;
+                        color: #e2e8f0;
+                        border: 1px solid #334155;
+                        border-radius: 4px;
+                        padding: 4px 20px 4px 8px;   /* ruang kanan untuk panah */
+                        min-width: 6em;
+                    }
+
+                    QComboBox:hover {
+                        border: 1px solid #475569;
+                        background-color: #2d3b52;
+                    }
+
+                    QComboBox:focus {
+                        border: 1px solid #3b82f6;
+                    }
+
+                    QComboBox:disabled {
+                        background-color: #1a2333;
+                        color: #64748b;
+                        border: 1px solid #263244;
+                    }
+
+                    /* ===== Tombol dropdown ===== */
+                    QComboBox::drop-down {
+                        subcontrol-origin: padding;
+                        subcontrol-position: top right;
+                        width: 20px;
+                        border-left: 1px solid #334155;
+                        background-color: #2d3b52;
+                        border-top-right-radius: 4px;
+                        border-bottom-right-radius: 4px;
+                    }
+
+                    QComboBox::drop-down:hover {
+                        background-color: #364660;
+                    }
+
+                    /* ===== Panah dropdown ===== */
+                    QComboBox::down-arrow {
+                        /* pakai gambar sendiri, atau biarkan default dengan warna terang */
+                        image: url(assets/down_arrow.svg);
+                        width: 10px;
+                        height: 10px;
+                    }
+
+                    QComboBox::down-arrow:disabled {
+                        image: url(assets/down_arrow.svg);
+                    }
+
+                    /* ===== Teks placeholder (saat editable) ===== */
+                    QComboBox[editable="true"] {
+                        placeholder-text-color: #64748b;
+                    }
+
+                    /* ===== Daftar dropdown (popup item) ===== */
+                    QComboBox QAbstractItemView {
+                        background-color: #1e293b;
+                        color: #e2e8f0;
+                        border: 1px solid #334155;
+                        border-radius: 4px;
+                        selection-background-color: #3b82f6;  /* item terpilih */
+                        selection-color: #ffffff;
+                        outline: none;                         /* hilangkan dotted focus */
+                        padding: 2px;
+                    }
+
+                    /* ===== Item di dalam daftar dropdown ===== */
+                    QComboBox QAbstractItemView::item {
+                        background-color: #1e293b;
+                        color: #e2e8f0;
+                        border: 1px solid #334155;
+                        border-radius: 8px;
+                        selection-background-color: #3b82f6;
+                        selection-color: #ffffff;
+                        outline: none;
+                        padding: 4px;
+                    }
+
+                    QComboBox QAbstractItemView::item:hover {
+                        background-color: #3d3d3d;
+                    }
+
+                    QComboBox QAbstractItemView::item:selected {
+                        background-color: #4a90d9;
+                        color: #ffffff;
+                    }
+
+                    /* ===== Scrollbar vertikal di popup (opsional, biar konsisten dark) ===== */
+                    QComboBox QAbstractItemView QScrollBar:vertical {
+                        background: #2b2b2b;
+                        width: 10px;
+                        margin: 0;
+                        border: none;
+                    }
+
+                    QComboBox QAbstractItemView QScrollBar::handle:vertical {
+                        background: #555555;
+                        min-height: 20px;
+                        border-radius: 5px;
+                    }
+
+                    QComboBox QAbstractItemView QScrollBar::handle:vertical:hover {
+                        background: #6a6a6a;
+                    }
+
+                    QComboBox QAbstractItemView QScrollBar::add-line:vertical,
+                    QComboBox QAbstractItemView QScrollBar::sub-line:vertical {
+                        height: 0;
+                    }
+
+                    QComboBox QAbstractItemView QScrollBar::add-page:vertical,
+                    QComboBox QAbstractItemView QScrollBar::sub-page:vertical {
+                        background: none;
+                    }
+                    """)
         idx = self.compression_combo.findData(
             cfg["downloader"]["compression_preset"]
         )
         self.compression_combo.setCurrentIndex(max(0, idx))
-        self.compression_combo.setMinimumWidth(230)
-        self.compression_combo.setMaximumSize(QtCore.QSize(230, 40))
+        self.compression_combo.setMinimumWidth(200)
         opt_row.addWidget(self.compression_combo)
         opt_row.addStretch()
         body.addLayout(opt_row)
@@ -443,16 +456,9 @@ class DownloadByUrlDialog(QDialog):
         cb_row = QHBoxLayout()
         self.most_played_cb = QCheckBox("YT Most Played Segment")
         self.most_played_cb.setObjectName("most_played_cb")
-        self.most_played_cb.setMinimumSize(QtCore.QSize(16777215, 35))
-        self.most_played_cb.setMaximumSize(QtCore.QSize(16777215, 35))
-        self.most_played_cb.setStyleSheet("""
-            color: #000000; 
-            background-color: transparent; 
-            font-weight: 600; 
-            font-size: 12px;""")
+        self.most_played_cb.setStyleSheet("color: #000000; background-color: transparent; font-weight: 600; font-size: 14px;")
         self.most_played_cb.setToolTip(
-            "Periksa heatmap YouTube dan unduh segmen dengan pemutaran "
-            "tertinggi. YouTube only!"
+            "Check YouTube heatmap and download by the most played segment. YouTube only!"
         )
         self.most_played_cb.toggled.connect(self.on_most_played_toggled)
         cb_row.addWidget(self.most_played_cb)
@@ -464,39 +470,45 @@ class DownloadByUrlDialog(QDialog):
         progress_frame.setObjectName("progressFrame")
         progress_frame.setStyleSheet("""
             border: 1px solid grey;
-            border-radius: 18px;
+            border-radius: 8px;
+            padding: 8px;
         """)
-        progress_frame.setMaximumHeight(100)
         pl = QVBoxLayout(progress_frame)
-        pl.setContentsMargins(0, 0, 0, 0)
+        pl.setContentsMargins(2, 0, 2, 0)
         pl.setSpacing(0)
-        self.status_label = QLabel("Siap")
+        self.status_label = QLabel("Ready")
         self.status_label.setObjectName("statusLabel")
-        self.status_label.setStyleSheet("""border: transparent;font-size:12px;""")
+        self.status_label.setStyleSheet("""border: transparent;""")
         pl.addWidget(self.status_label)
         self.progress_bar = QProgressBar()
         self.progress_bar.setTextVisible(False)
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
-        self.progress_bar.setMaximumHeight(2)
-        # self.progress_bar.setStyleSheet("""padding: 100px;""")
+        self.progress_bar.setMaximumHeight(3)
         pl.addWidget(self.progress_bar)
-        self.detail_label = QLabel("Kecepatan: -   |   ETA: -")
+        self.detail_label = QLabel("Speed: -   |   ETA: -")
         self.detail_label.setObjectName("detailLabel")
-        self.detail_label.setStyleSheet("""border: transparent;font-size:12px;""")
+        self.detail_label.setStyleSheet("""border: transparent;""")
         pl.addWidget(self.detail_label)
         body.addWidget(progress_frame)
 
         # Log
+        self.label_log = QLabel("Log")
+        body.addWidget(self.label_log)
+
         self.log_output = LogWidget()
         self.log_output.setMaximumHeight(70)
+        self.log_output.setStyleSheet("""
+            background-color: black; color: #33FF33;
+            border-radius: 2px;
+        """)
         body.addWidget(self.log_output)
 
         main_layout.addWidget(frame, stretch=1)
 
         # ---------------- Footer ----------------
         btn_frame = QFrame()
-        btn_frame.setMaximumHeight(50)
+        btn_frame.setMaximumHeight(70)
         btn_frame.setFrameShape(QFrame.Shape.StyledPanel)
         btn_frame.setFrameShadow(QFrame.Shadow.Sunken)
         btn_frame.setStyleSheet(
@@ -512,19 +524,54 @@ class DownloadByUrlDialog(QDialog):
         footer.setSpacing(5)
 
         self.btn_download = QPushButton("Fetch")
-        self.btn_download.setStyleSheet("color: #000000; font-weight: 600; font-size: 14px;")
-        self.btn_download.setMinimumSize(QtCore.QSize(100, 35))
-        self.btn_download.setMaximumSize(QtCore.QSize(100, 35))
+        self.btn_download.setStyleSheet("""
+            QPushButton {
+                background-color: #f59e0b;
+                color: #ffffff;
+                border: 1px solid #d97706;
+                border-bottom: 5px solid #b45309;
+                border-radius: 8px;
+                padding: 9px 20px;
+                font-size: 13px;
+                font-weight: bold;
+            }
+
+            QPushButton:hover {
+                background-color: #fbbf24;
+                border-bottom: 5px solid #d97706;
+            }
+
+            QPushButton:pressed {
+                background-color: #d97706;
+                border-bottom: 2px solid #92400e;
+                padding-top: 12px;
+                padding-bottom: 6px;
+            }
+
+            QPushButton:disabled {
+                background-color: #78716c;
+                color: #d6d3d1;
+                border: 1px solid #57534e;
+                border-bottom: 5px solid #44403c;
+            }
+        """)
+        self.btn_download.setStyleSheet("""
+            background-color: orange; 
+            color: black; 
+            font-weight: 600; 
+            font-size: 12px;""")
+        self.btn_download.setMinimumSize(QtCore.QSize(55, 35))
+        self.btn_download.setMaximumSize(QtCore.QSize(55, 35))
         self.btn_download.clicked.connect(self.download)
 
-        self.btn_cancel = QPushButton("Batalkan")
+        self.btn_cancel = QPushButton("Cancel")
         self.btn_cancel.setStyleSheet("font-weight: 600; font-size: 14px;")
         self.btn_cancel.setMaximumSize(QtCore.QSize(100, 35))
         self.btn_cancel.setMinimumSize(QtCore.QSize(100, 35))
         self.btn_cancel.setEnabled(False)
         self.btn_cancel.clicked.connect(self.cancel_download)
 
-        self.btn_close = QPushButton("Tutup")
+        self.btn_close = QPushButton("Close")
         self.btn_close.setStyleSheet("font-weight: 600; font-size: 14px; color: #000000;")
         self.btn_close.setMaximumSize(QtCore.QSize(100, 35))
         self.btn_close.setMinimumSize(QtCore.QSize(100, 35))
@@ -532,7 +579,7 @@ class DownloadByUrlDialog(QDialog):
 
         footer.addWidget(self.most_played_cb)
         footer.addStretch()
-        footer.addWidget(self.btn_download)
+        url_row.addWidget(self.btn_download)
         footer.addWidget(self.btn_cancel)
         footer.addWidget(self.btn_close)
 
@@ -545,12 +592,17 @@ class DownloadByUrlDialog(QDialog):
             QWidget {
                 border-top-left-radius: 8px;
                 border-top-right-radius: 8px;
-                border-style: solid;
-                border-width: 1px;
                 border-color: transparent;
                 background-color: rgba(255, 255, 255, 0.9);
                 color: black;
+                font-size: 14px;
             }
+            QLabel { 
+                background-color: transparent; 
+                padding: 8px; 
+                border-radius: 8px;
+                margin: 4px;
+                }
             QCheckBox { color: #cbd5e1; spacing: 8px; }
             QCheckBox::indicator {
                 width: 16px; height: 16px; border-radius: 4px;
@@ -627,17 +679,17 @@ class DownloadByUrlDialog(QDialog):
 
         url = self.input_url.text().strip()
         if not url:
-            QMessageBox.warning(self, "Peringatan", "URL tidak boleh kosong.")
+            QMessageBox.warning(self, "Warning", "You must enter a URL.")
             self.most_played_cb.setChecked(False)
             return
 
         self.progress_bar.setValue(0)
-        self.detail_label.setText("Memeriksa heatmap...")
-        self.status_label.setText("Memeriksa heatmap URL...")
+        self.detail_label.setText("Heatmap check...")
+        self.status_label.setText("URL heatmap check...")
         self.btn_download.setEnabled(False)
         self.btn_cancel.setEnabled(True)
         self.log("=" * 60)
-        self.log(f"Memeriksa heatmap: {url}")
+        self.log(f"Scanning heatmap: {url}")
 
         self.heatmap_worker = HeatmapCheckWorker(
             url=url,
@@ -651,25 +703,25 @@ class DownloadByUrlDialog(QDialog):
         self.heatmap_worker = None
         self.btn_download.setEnabled(True)
         self.btn_cancel.setEnabled(False)
-        self.detail_label.setText("Kecepatan: -   |   ETA: -")
+        self.detail_label.setText("Speed: -   |   ETA: -")
 
         if error:
-            cancelled = "dibatalkan" in error.lower()
+            cancelled = "canceled" in error.lower()
             self.status_label.setText(
-                "Pemeriksaan dibatalkan" if cancelled else "Gagal memeriksa heatmap"
+                "Heatmap check is canceled" if cancelled else "Heatmap check failed"
             )
             if not cancelled:
-                QMessageBox.warning(self, "Gagal Memeriksa URL", error)
+                QMessageBox.warning(self, "URL check failed", error)
             self.most_played_cb.setChecked(False)
             return
 
         if not has_heatmap:
-            self.status_label.setText("Heatmap tidak ditemukan")
+            self.status_label.setText("Heatmap not found")
             QMessageBox.information(
                 self,
-                "Heatmap Tidak Tersedia",
-                "URL yang diberikan tidak memiliki data heatmap, "
-                "silakan masukkan url yang lain!",
+                "Heatmap not found",
+                "Given URL didn't contain heatmap, "
+                "please enter new one!",
                 QMessageBox.Ok,
             )
             self.most_played_cb.setChecked(False)
@@ -678,12 +730,12 @@ class DownloadByUrlDialog(QDialog):
         start_seg = float(segment["start"])
         end_seg = float(segment["end"])
         message = (
-            "Benar Anda akan download segmen most played "
+            "Are you sure to download most played segment"
             f"{start_seg:.0f}-{end_seg:.0f}?"
         )
         reply = QMessageBox.question(
             self,
-            "Konfirmasi Most Played Segment",
+            "Most Played Segment Confirmation",
             message,
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No,
@@ -692,9 +744,9 @@ class DownloadByUrlDialog(QDialog):
         if reply == QMessageBox.Yes:
             self.start_most_played_download(segment)
         else:
-            self.status_label.setText("Siap")
+            self.status_label.setText("Ready")
             self.progress_bar.setValue(0)
-            self.detail_label.setText("Kecepatan: -   |   ETA: -")
+            self.detail_label.setText("Speed: -   |   ETA: -")
             self.most_played_cb.setChecked(False)
 
     def start_most_played_download(self, segment: dict):
@@ -705,16 +757,16 @@ class DownloadByUrlDialog(QDialog):
         preset = self.compression_combo.currentData()
 
         self.progress_bar.setValue(0)
-        self.status_label.setText("Memulai unduhan segmen...")
-        self.detail_label.setText("Kecepatan: -   |   ETA: -")
+        self.status_label.setText("Start downloading most played segment...")
+        self.detail_label.setText("Speed: -   |   ETA: -")
         self._set_busy(True)
         self.log("=" * 60)
         self.log(
             f"Most Played: {segment['start']:.0f}s–{segment['end']:.0f}s"
         )
-        self.log(f"Folder tmp: {self.TMP_DIR}")
+        self.log(f"Temporary (tmp) folder: {self.TMP_DIR}")
         self.log(f"Preset output: {preset}")
-        self.log(f"Cookie browser: {browser or 'tidak ada'}")
+        self.log(f"Cookie browser: {browser or 'none'}")
 
         self.worker = MostPlayedDownloadWorker(
             url=self.input_url.text().strip(),
@@ -732,7 +784,7 @@ class DownloadByUrlDialog(QDialog):
     def download(self):
         url = self.input_url.text().strip()
         if not url:
-            QMessageBox.warning(self, "Peringatan", "URL tidak boleh kosong.")
+            QMessageBox.warning(self, "Warning", "URL must not empty.")
             return
 
         if self.has_active_worker():
@@ -744,15 +796,15 @@ class DownloadByUrlDialog(QDialog):
 
         browser = self.cookies_combo.currentData()
         self.progress_bar.setValue(0)
-        self.status_label.setText("Memulai unduhan...")
-        self.detail_label.setText("Kecepatan: -   |   ETA: -")
+        self.status_label.setText("Downloading...")
+        self.detail_label.setText("Speed: -   |   ETA: -")
         self.btn_download.setEnabled(False)
         self.btn_cancel.setEnabled(True)
         self.log("=" * 60)
-        self.log(f"Memulai unduhan: {url}")
-        self.log(f"Folder tmp: {self.TMP_DIR}")
+        self.log(f"Downloading: {url}")
+        self.log(f"Temporary (tmp)  folder: {self.TMP_DIR}")
         self.log(f"Preset output: {self.compression_combo.currentData()}")
-        self.log(f"Cookie browser: {browser or 'tidak ada'}")
+        self.log(f"Cookie browser: {browser or 'none'}")
 
         self.worker = ClipCraftDownloadWorker(
             url=url,
@@ -768,15 +820,15 @@ class DownloadByUrlDialog(QDialog):
     def cancel_download(self):
         if self.heatmap_worker and self.heatmap_worker.isRunning():
             self.heatmap_worker.cancel()
-            self.status_label.setText("Membatalkan pemeriksaan heatmap...")
-            self.log("Permintaan pembatalan pemeriksaan heatmap dikirim.")
+            self.status_label.setText("Heatmap check cancelled...")
+            self.log("Heatmap check cancel request sent.")
             self.btn_cancel.setEnabled(False)
             return
 
         if self.worker and self.worker.isRunning():
             self.worker.cancel()
-            self.status_label.setText("Membatalkan...")
-            self.log("Permintaan pembatalan dikirim.")
+            self.status_label.setText("Canceling...")
+            self.log("Cancel request sent.")
             self.btn_cancel.setEnabled(False)
 
     # --------------------------------------------------------- callbacks
@@ -794,13 +846,13 @@ class DownloadByUrlDialog(QDialog):
         # self._reset_most_played()
 
         if not success:
-            self.status_label.setText("Gagal / Dibatalkan")
+            self.status_label.setText("Failed / Canceled")
             if info:
                 self.log(str(info))
             return
 
         self.progress_bar.setValue(100)
-        self.status_label.setText("Selesai ✓")
+        self.status_label.setText("Done ✓")
         self.log("-" * 60)
 
         # Normalisasi info agar kompatibel dengan worker.
@@ -811,8 +863,8 @@ class DownloadByUrlDialog(QDialog):
         else:
             metadata = {}
 
-        self.log(f"Judul  : {metadata.get('title', '-')}")
-        self.log(f"Situs  : {metadata.get('extractor_key', '-')}")
+        self.log(f"Title  : {metadata.get('title', '-')}")
+        self.log(f"Site  : {metadata.get('extractor_key', '-')}")
 
         filepath = self._resolve_output_path(metadata)
 
@@ -828,12 +880,12 @@ class DownloadByUrlDialog(QDialog):
 
         if not filepath or not os.path.isfile(filepath):
             self.status_label.setText(
-                "Download selesai, tetapi file tidak ditemukan."
+                "Downloaded, but file not found."
             )
             QMessageBox.warning(
                 self,
-                "File Tidak Ditemukan",
-                "Download selesai, tetapi file hasil unduhan tidak ditemukan."
+                "File not found.",
+                "Downloaded, but file not found."
             )
             return
 
@@ -910,6 +962,8 @@ class DownloadByUrlDialog(QDialog):
         super().reject()
 
 class CutterPage(QWidget):
+    navigate_to_menu = QtCore.Signal(int)
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.worker = None
@@ -918,8 +972,8 @@ class CutterPage(QWidget):
         self._duration = 0.0
         self._video_path = ""
 
-        self._process_text = "Siap"
-        self._thumb_text = "Thumbnail 0/0 thumbnail siap"
+        self._process_text = "Ready"
+        self._thumb_text = "Thumbnail 0/0 thumbnail ready"
 
         self._preview_timer = QTimer()
         self._preview_timer.setSingleShot(True)
@@ -972,7 +1026,7 @@ class CutterPage(QWidget):
         if end - start < self.timeline.MIN_TEXT_DURATION:
             start = max(0.0, end - self.timeline.MIN_TEXT_DURATION)
         item = TextItem(
-            text="Teks baru",
+            text="New text",
             start_sec=start,
             end_sec=end,
             x_ratio=0.5,
@@ -1045,9 +1099,9 @@ class CutterPage(QWidget):
 
         # toolbar
         self.toolbar = QToolBar()
-        self.toolbar.setIconSize(QSize(24, 24))
+        self.toolbar.setIconSize(QSize(32, 32))
         self.toolbar.setOrientation(Qt.Vertical)
-        self.toolbar.setMinimumWidth(44)  # lebar toolbar
+        self.toolbar.setMinimumWidth(48)  # lebar toolbar
         self.toolbar.setMinimumHeight(200)  # beri tinggi supaya tidak runtuh
         self.toolbar.setMovable(False)
         self.toolbar.setStyleSheet("""
@@ -1066,15 +1120,15 @@ class CutterPage(QWidget):
                 border-top: px solid #3f6280;
                 border-left: 2px solid #2b3f54;
                 border-right: 2px solid #1b2a39;
-                border-bottom: 3px solid #14202b;
-                border-radius: 6px;
+                border-bottom: 2px solid #14202b;
+                border-radius: 8px;
                 padding: 0;
                 color: #f1f5f9;
-                font-size: 16px;
-                min-width: 36px;
-                max-width: 36px;
-                min-height: 36px;
-                max-height: 36px;
+                font-size: 24px;
+                min-width: 38px;
+                max-width: 38px;
+                min-height: 38px;
+                max-height: 38px;
             }
             QToolButton:hover {
                 background-color: qlineargradient(
@@ -1103,43 +1157,45 @@ class CutterPage(QWidget):
                 color: #5a7186;
             }
         """)
-        self.toolbar.addSeparator()
-        self.act_reset = self._make_action("↺", "Reset rentang ke 0 – durasi")
-        self.act_reset.triggered.connect(self._reset_range)
-        self.toolbar.addAction(self.act_reset)
 
         self.toolbar.addSeparator()
-
-        self.act_source = self._make_action("📂", "Pilih file video sumber")
-        self.act_source.triggered.connect(self.browse_file)
-        self.toolbar.addAction(self.act_source)
-
-        self.act_url = self._make_action("🔗", "Copy & paste url kedalam input text")
-        self.act_url.triggered.connect(self.browse_url)
-        self.toolbar.addAction(self.act_url)
-
-        self.toolbar.addSeparator()
-
-        self.act_add_text = self._make_action("+T", "Tambah teks baru di posisi playhead")
-        self.act_add_text.triggered.connect(self._add_text_at_playhead)
-        self.toolbar.addAction(self.act_add_text)
-
-        self.act_clear_texts = self._make_action("🗑T", "Hapus semua teks di timeline")
-        self.act_clear_texts.triggered.connect(self._clear_all_texts)
-        self.toolbar.addAction(self.act_clear_texts)
-
-        # self.toolbar.addSeparator()
-
-        self.act_cut = self._make_action("✂️", "Mulai potong klip")
+        self.act_cut = self._make_action("🎬", "Start video cutting")
         self.act_cut.triggered.connect(self.start_cut)
         self.toolbar.addAction(self.act_cut)
 
-        self.act_cancel = self._make_action("✖", "Batalkan proses yang sedang berjalan")
+        self.act_source = self._make_action("📂", "Cut from file")
+        self.act_source.triggered.connect(self.browse_file)
+        self.toolbar.addAction(self.act_source)
+
+        self.act_url = self._make_action("🌍", "Cut from URL")
+        self.act_url.triggered.connect(self.browse_url)
+        self.toolbar.addAction(self.act_url)
+        self.toolbar.addSeparator()
+
+        self.act_compress = self._make_action("️📦", "Compress video file")
+        self.act_compress.triggered.connect(lambda: self.navigate_to_menu.emit(1))
+        self.toolbar.addAction(self.act_compress)
+        self.toolbar.addSeparator()
+
+        self.act_reset = self._make_action("↺", "Reset segment to 0 – duration")
+        self.act_reset.triggered.connect(self._reset_range)
+        self.toolbar.addAction(self.act_reset)
+
+
+        self.act_add_text = self._make_action("+t", "Add text at playhead position")
+        self.act_add_text.triggered.connect(self._add_text_at_playhead)
+        self.toolbar.addAction(self.act_add_text)
+
+        self.act_clear_texts = self._make_action("🗑t", "Clear all texts in timeline")
+        self.act_clear_texts.triggered.connect(self._clear_all_texts)
+        self.toolbar.addAction(self.act_clear_texts)
+
+        self.act_cancel = self._make_action("✖", "Cancel process immediately")
         self.act_cancel.triggered.connect(self.cancel_cut)
         self.act_cancel.setEnabled(False)
         self.toolbar.addAction(self.act_cancel)
 
-        self.act_clear_log = self._make_action("🗑", "Bersihkan log")
+        self.act_clear_log = self._make_action("🗑", "Clear process log")
         self.act_clear_log.triggered.connect(lambda: self.log_output.clear())
         self.toolbar.addAction(self.act_clear_log)
 
@@ -1162,7 +1218,7 @@ class CutterPage(QWidget):
         editor_layout.setContentsMargins(0, 0, 0, 0)
         editor_layout.setSpacing(0)
 
-        self.file_label = QLabel("Belum ada file dipilih")
+        self.file_label = QLabel("No selected files")
         self.file_label.setObjectName("sourceFileLabel")
         self.file_label.setWordWrap(True)
         self.file_label.setFixedHeight(40)
@@ -1249,7 +1305,7 @@ class CutterPage(QWidget):
         root.addLayout(top_row)
 
         self.reencode_cb = QCheckBox(
-            "Re-encode (akurat frame-by-frame; lebih lambat)"
+            "Re-encode frame-by-frame for acuracy - slightly slower"
         )
         root.addWidget(self.reencode_cb, stretch=0)
 
@@ -1283,13 +1339,17 @@ class CutterPage(QWidget):
         except Exception:
             pass
 
+    # ---------- Compress file -------
+    def compress_file(self):
+        self.navigate_to_menu.connect(self._navigate_to_menu)
+
     # ---------- file ----------
     def browse_file(self):
         path, _ = QFileDialog.getOpenFileName(
             self,
-            "Pilih Video",
+            "Select Video",
             "",
-            "Jenis Video (*.mp4 *.mkv *.avi *.mov *.webm *.flv *.ts);;All Files (*)",
+            "Video type (*.mp4 *.mkv *.avi *.mov *.webm *.flv *.ts);;All Files (*)",
         )
 
         if not path:
@@ -1298,8 +1358,8 @@ class CutterPage(QWidget):
         if self.timeline.texts():
             ans = QMessageBox.question(
                 self,
-                "Konfirmasi",
-                "Membuka source baru akan menghapus teks lama. Lanjutkan?",
+                "Confirmation",
+                "To open new source, all text will be deleted. Continue?",
                 QMessageBox.Yes | QMessageBox.No,
                 QMessageBox.No,
             )
@@ -1318,16 +1378,16 @@ class CutterPage(QWidget):
         if not filepath or not os.path.isfile(filepath):
             QMessageBox.warning(
                 self,
-                "Download Error",
-                "File hasil download tidak ditemukan."
+                "Confirmation",
+                "To open new source, all text will be deleted. Continue?"
             )
             return
 
         if self.timeline.texts():
             ans = QMessageBox.question(
                 self,
-                "Konfirmasi",
-                "Membuka video baru akan menghapus teks lama. Lanjutkan?",
+                "Confirmation",
+                "To open new source, all text will be deleted. Continue?",
                 QMessageBox.Yes | QMessageBox.No,
                 QMessageBox.No,
             )
@@ -1342,8 +1402,8 @@ class CutterPage(QWidget):
         if not path or not os.path.isfile(path):
             QMessageBox.warning(
                 self,
-                "File Tidak Valid",
-                "File video tidak ditemukan."
+                "Invalid File",
+                "File not found."
             )
             return
 
@@ -1351,7 +1411,7 @@ class CutterPage(QWidget):
         self.file_label.setText(self._video_path)
 
         self.log("=" * 60)
-        self.log(f"Sumber: {self._video_path}")
+        self.log(f"Source: {self._video_path}")
 
         if self.thumb_worker and self.thumb_worker.isRunning():
             self.thumb_worker.cancel()
@@ -1365,7 +1425,7 @@ class CutterPage(QWidget):
             dur, _, has_video = probe_media(self._video_path)
         except Exception as exc:
             self.file_label.setText(
-                f"Sumber: {self._video_path} — gagal probe ({exc})"
+                f"Source: {self._video_path} — probing fail ({exc})"
             )
             self._duration = 0.0
             self.timeline.set_duration(0.0)
@@ -1373,7 +1433,7 @@ class CutterPage(QWidget):
 
         if not has_video:
             self.file_label.setText(
-                f"Sumber: {self._video_path} — file tidak memiliki video stream"
+                f"Source: {self._video_path} — file don't have streamed video"
             )
             self._duration = 0.0
             self.timeline.set_duration(0.0)
@@ -1390,7 +1450,7 @@ class CutterPage(QWidget):
 
         times = thumbnails.plan_thumbnail_times(dur)
         self.timeline.set_thumbnails_count(len(times))
-        self._update_thumb_status(f"Memuat 0/{len(times)} thumbnail")
+        self._update_thumb_status(f"Loading 0/{len(times)} thumbnail(s)")
 
         self.thumb_worker = ThumbnailWorker(
             self._video_path, dur, len(times)
@@ -1406,22 +1466,22 @@ class CutterPage(QWidget):
             return
         ans = QMessageBox.question(
             self,
-            "Konfirmasi",
-            "Hapus semua teks di timeline?",
+            "Confirmation",
+            "Delete all text in timeline?",
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No,
         )
         if ans != QMessageBox.Yes:
             return
         self.timeline.clear_texts()
-        self.log("Semua teks dihapus.")
+        self.log("All texts deleted.")
 
     # ---------- thumbnail callbacks ----------
     def _on_thumbnail_ready(self, index: int, image):
         self.timeline.set_thumbnail_at(index, image)
         loaded = self.timeline.loaded_thumbnail_count()
         total = self.timeline.thumbnail_count()
-        self._update_thumb_status(f"Memuat {loaded}/{total} thumbnail")
+        self._update_thumb_status(f"Loading {loaded}/{total} thumbnail(s)")
         if index == 0:
             self.preview_widget.set_thumbnail(image)
 
@@ -1510,7 +1570,7 @@ class CutterPage(QWidget):
     def start_cut(self):
         src = self._video_path or ""
         if not src or not os.path.isfile(src):
-            QMessageBox.warning(self, "Peringatan", "Pilih file video yang valid.")
+            QMessageBox.warning(self, "Warning", "Select a valid video.")
             return
         if self.worker and self.worker.isRunning():
             return
@@ -1518,7 +1578,7 @@ class CutterPage(QWidget):
         start = self.timeline.start_seconds()
         end = self.timeline.end_seconds()
         if end <= start:
-            QMessageBox.warning(self, "Waktu", "Waktu akhir harus > waktu mulai.")
+            QMessageBox.warning(self, "Time!!", "Ending time must  > starting time.")
             return
 
         out_dir = ensure_cut_dir()
@@ -1528,7 +1588,7 @@ class CutterPage(QWidget):
         has_texts = bool(texts)
 
         self.progress_bar.setValue(0)
-        self._set_process_text("Memulai pemotongan...")
+        self._set_process_text("Start cutting...")
         self.act_cut.setEnabled(False)
         self.act_cancel.setEnabled(True)
         self.log("-" * 40)
@@ -1536,7 +1596,7 @@ class CutterPage(QWidget):
 
         if has_texts:
             self.log(
-                f"Mode  : burn-in teks ({len(texts)} item) — re-encode dipaksa"
+                f"Mode  : text burn-in ({len(texts)} item) — re-encode forced"
             )
             self.worker = TextBurnInWorker(
                 input_path=src,
@@ -1564,8 +1624,8 @@ class CutterPage(QWidget):
     def cancel_cut(self):
         if self.worker and self.worker.isRunning():
             self.worker.cancel()
-            self._set_process_text("Membatalkan...")
-            self.log("Permintaan pembatalan dikirim.")
+            self._set_process_text("Canceling...")
+            self.log("Cancel request sent.")
             self.act_cancel.setEnabled(False)
 
     def on_progress(self, percent: float, speed: str, eta: str, status: str):
@@ -1577,11 +1637,11 @@ class CutterPage(QWidget):
         self.act_cancel.setEnabled(False)
         if success:
             self.progress_bar.setValue(100)
-            self._set_process_text("Selesai ✓")
-            self.log(f"File tersimpan: {message}")
+            self._set_process_text("Done ✓")
+            self.log(f"Saved to: {message}")
         else:
-            self._set_process_text("Gagal / Dibatalkan")
-            self.log(f"Gagal: {message}")
+            self._set_process_text("Failed / Canceled")
+            self.log(f"Failed: {message}")
         self.worker = None
 
     def has_active_worker(self) -> bool:

@@ -624,7 +624,7 @@ class TimelineWidget(QWidget):
             painter.setPen(QColor("#94a3b8"))
             painter.setFont(QFont("Segoe UI", 10))
             painter.drawText(
-                strip, Qt.AlignCenter, "Pilih file video untuk melihat timeline"
+                strip, Qt.AlignCenter, "Select video file to see timeline"
             )
             painter.end()
             return

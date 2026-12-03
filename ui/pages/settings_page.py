@@ -28,9 +28,9 @@ class _PathRow(QWidget):
 
     def _browse(self):
         if self.mode == "dir":
-            path = QFileDialog.getExistingDirectory(self, "Pilih Folder", self.edit.text() or "")
+            path = QFileDialog.getExistingDirectory(self, "Select Folder", self.edit.text() or "")
         else:
-            path, _ = QFileDialog.getOpenFileName(self, "Pilih File", self.edit.text() or "")
+            path, _ = QFileDialog.getOpenFileName(self, "Select File", self.edit.text() or "")
         if path:
             self.edit.setText(path)
 
@@ -55,7 +55,7 @@ class SettingsPage(QWidget):
         header = QLabel("Settings")
         header.setObjectName("header")
         outer.addWidget(header)
-        subtitle = QLabel("Preferensi global ClipCraft. Tersimpan otomatis setelah klik Simpan.")
+        subtitle = QLabel("Global preference will be saved after click save.")
         subtitle.setObjectName("subtitle")
         outer.addWidget(subtitle)
 
@@ -67,7 +67,7 @@ class SettingsPage(QWidget):
         form_root.setSpacing(12)
 
         # --- Paths ---
-        g_paths = QGroupBox("Lokasi & Runtime")
+        g_paths = QGroupBox("Location & Runtime")
         f_paths = QFormLayout(g_paths)
         self.download_dir = _PathRow("dir")
         self.compressed_dir = _PathRow("dir")
@@ -75,19 +75,19 @@ class SettingsPage(QWidget):
         self.ffmpeg_path = _PathRow("file")
         self.ffprobe_path = _PathRow("file")
         self.node_path = _PathRow("file")
-        f_paths.addRow("Folder unduhan", self.download_dir)
-        f_paths.addRow("Folder kompresi", self.compressed_dir)
-        f_paths.addRow("Folder cutter", self.cut_dir)
-        f_paths.addRow("Path ffmpeg (opsional)", self.ffmpeg_path)
-        f_paths.addRow("Path ffprobe (opsional)", self.ffprobe_path)
-        f_paths.addRow("Path node (opsional)", self.node_path)
+        f_paths.addRow("Downloaded folder", self.download_dir)
+        f_paths.addRow("Compressed folder", self.compressed_dir)
+        f_paths.addRow("Cutter folder", self.cut_dir)
+        f_paths.addRow("ffmpeg path (optional)", self.ffmpeg_path)
+        f_paths.addRow("ffprobe path (optional)", self.ffprobe_path)
+        f_paths.addRow("Node path (optional)", self.node_path)
         self.ffmpeg_status = QLabel("-")
         self.ffmpeg_status.setObjectName("detailLabel")
-        f_paths.addRow("Status FFmpeg", self.ffmpeg_status)
+        f_paths.addRow("FFmpeg Status", self.ffmpeg_status)
         check_row = QHBoxLayout()
-        self.check_btn = QPushButton("Cek FFmpeg")
+        self.check_btn = QPushButton("FFmpeg check")
         self.check_btn.clicked.connect(self._check_ffmpeg)
-        open_cfg_btn = QPushButton("Buka Folder Config")
+        open_cfg_btn = QPushButton("Open config folder")
         open_cfg_btn.clicked.connect(self._open_config_folder)
         check_row.addWidget(self.check_btn)
         check_row.addWidget(open_cfg_btn)
@@ -107,18 +107,18 @@ class SettingsPage(QWidget):
             ("Balanced", "Balanced"), ("Compact", "Compact"), ("Small", "Small"),
         ]:
             self.preset_combo.addItem(label, value)
-        self.noplaylist_cb = QCheckBox("Hanya unduh 1 video (noplaylist)")
-        f_dl.addRow("Cookie browser", self.cookies_combo)
-        f_dl.addRow("Preset kompresi", self.preset_combo)
+        self.noplaylist_cb = QCheckBox("Only download 1 video (no playlist)")
+        f_dl.addRow("Browser cookie", self.cookies_combo)
+        f_dl.addRow("Compression preset", self.preset_combo)
         f_dl.addRow("", self.noplaylist_cb)
         form_root.addWidget(g_dl)
 
         # --- UI ---
-        g_ui = QGroupBox("Perilaku UI")
+        g_ui = QGroupBox("UI Behaviour")
         f_ui = QFormLayout(g_ui)
-        self.confirm_exit_cb = QCheckBox("Konfirmasi saat keluar jika ada proses")
+        self.confirm_exit_cb = QCheckBox("Quit confirmation while processing")
         self.autoscroll_cb = QCheckBox("Auto-scroll log")
-        self.open_folder_cb = QCheckBox("Buka folder output setelah selesai")
+        self.open_folder_cb = QCheckBox("Open folder after finished")
         f_ui.addRow("", self.confirm_exit_cb)
         f_ui.addRow("", self.autoscroll_cb)
         f_ui.addRow("", self.open_folder_cb)
@@ -130,7 +130,7 @@ class SettingsPage(QWidget):
 
         # --- Actions ---
         actions = QHBoxLayout()
-        self.save_btn = QPushButton("Simpan")
+        self.save_btn = QPushButton("Save")
         self.save_btn.setObjectName("primaryBtn")
         self.save_btn.clicked.connect(self._save)
         reset_btn = QPushButton("Reset ke Default")
@@ -195,13 +195,13 @@ class SettingsPage(QWidget):
     def _save(self):
         try:
             save_config(self._collect())
-            QMessageBox.information(self, "Tersimpan", f"Config disimpan di:\n{config_path()}")
+            QMessageBox.information(self, "Saved", f"Config disimpan di:\n{config_path()}")
         except Exception as exc:
-            QMessageBox.critical(self, "Gagal", f"Tidak bisa menyimpan config:\n{exc}")
+            QMessageBox.critical(self, "Failed", f"Can't save config:\n{exc}")
 
     def _reset(self):
         if QMessageBox.question(
-            self, "Reset", "Kembalikan semua settings ke default?"
+            self, "Reset", "Reset to default settings?"
         ) != QMessageBox.Yes:
             return
         cfg = reset_config()
@@ -214,9 +214,9 @@ class SettingsPage(QWidget):
             ver = ffmpeg_version()
             self.ffmpeg_status.setText(f"OK — {ver}\nffmpeg: {ff}\nffprobe: {fp}")
             if not silent:
-                QMessageBox.information(self, "FFmpeg", "FFmpeg terdeteksi.")
+                QMessageBox.information(self, "FFmpeg", "FFmpeg detected.")
         except Exception as exc:
-            self.ffmpeg_status.setText(f"Gagal: {exc}")
+            self.ffmpeg_status.setText(f"Failed: {exc}")
             if not silent:
                 QMessageBox.warning(self, "FFmpeg", str(exc))
 

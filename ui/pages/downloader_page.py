@@ -38,34 +38,34 @@ class DownloaderPage(QWidget):
         header = QLabel("Video Downloader")
         header.setObjectName("header")
         root.addWidget(header)
-        subtitle = QLabel("Unduh video/audio dengan yt-dlp")
+        subtitle = QLabel("Download from YT or any social media")
         subtitle.setObjectName("subtitle")
         root.addWidget(subtitle)
 
-        root.addWidget(self._label("URL Video / Media"))
+        root.addWidget(self._label("Video URL"))
         self.url_input = QLineEdit()
         self.url_input.setPlaceholderText("https://www.youtube.com/watch?v=...")
         self.url_input.returnPressed.connect(self.start_download)
         root.addWidget(self.url_input)
 
-        root.addWidget(self._label("Folder Keluaran"))
+        root.addWidget(self._label("Output folder"))
         folder_row = QHBoxLayout()
         self.folder_input = QLineEdit(self.output_dir)
         self.folder_input.setReadOnly(True)
         folder_row.addWidget(self.folder_input)
-        browse_btn = QPushButton("Pilih Folder…")
+        browse_btn = QPushButton("Select Folder…")
         browse_btn.clicked.connect(self.choose_folder)
         folder_row.addWidget(browse_btn)
         root.addLayout(folder_row)
 
         options_row = QHBoxLayout()
-        self.noplaylist_cb = QCheckBox("Hanya unduh 1 video (noplaylist)")
+        self.noplaylist_cb = QCheckBox("Only download 1 video (noplaylist)")
         self.noplaylist_cb.setChecked(True)
         options_row.addWidget(self.noplaylist_cb)
 
-        self.most_played_cb = QCheckBox("Youtube Most Played Segment")
+        self.most_played_cb = QCheckBox("Most played segment")
         self.most_played_cb.setToolTip(
-            "Periksa heatmap YouTube dan unduh segmen dengan pemutaran tertinggi. YouTube only!"
+            "Checks YouTube heatmap and download most played segment. YouTube only!"
         )
         self.most_played_cb.toggled.connect(self.on_most_played_toggled)
         options_row.addWidget(self.most_played_cb)
@@ -73,14 +73,14 @@ class DownloaderPage(QWidget):
         root.addLayout(options_row)
 
         cookies_row = QHBoxLayout()
-        cookies_row.addWidget(self._label("Cookie dari Browser"))
+        cookies_row.addWidget(self._label("Cookie from Browser"))
         self.cookies_combo = QComboBox()
         for label, value in COOKIE_BROWSERS:
             self.cookies_combo.addItem(label, value)
         self.cookies_combo.setMinimumWidth(200)
         cookies_row.addWidget(self.cookies_combo)
         note = QLabel(
-            "Untuk konten yang butuh login. Chrome butuh paket 'secretstorage'."
+            "Sometime you need to login to get the content'."
         )
         note.setObjectName("detailLabel")
         cookies_row.addWidget(note)
@@ -88,13 +88,13 @@ class DownloaderPage(QWidget):
         root.addLayout(cookies_row)
 
         comp_row = QHBoxLayout()
-        comp_row.addWidget(self._label("Kualitas Output Video"))
+        comp_row.addWidget(self._label("Video output quality"))
         self.compression_combo = QComboBox()
-        self.compression_combo.addItem("Original — tanpa kompresi", "Original")
-        self.compression_combo.addItem("High — kualitas tinggi", "High")
-        self.compression_combo.addItem("Balanced — rekomendasi", "Balanced")
-        self.compression_combo.addItem("Compact — ukuran lebih kecil", "Compact")
-        self.compression_combo.addItem("Small — ukuran minimal", "Small")
+        self.compression_combo.addItem("Original — no compression", "Original")
+        self.compression_combo.addItem("High — high qualit", "High")
+        self.compression_combo.addItem("Balanced — recommended", "Balanced")
+        self.compression_combo.addItem("Compact — smaller size", "Compact")
+        self.compression_combo.addItem("Small — minimum size", "Small")
         self.compression_combo.setCurrentIndex(2)
         self.compression_combo.setMinimumWidth(250)
         comp_row.addWidget(self.compression_combo)
@@ -102,7 +102,7 @@ class DownloaderPage(QWidget):
         root.addLayout(comp_row)
 
         cnote = QLabel(
-            "Audio dipertahankan. Pemrosesan video membutuhkan FFmpeg."
+            "Maintain audio. Video processor needs FFmpeg."
         )
         cnote.setObjectName("detailLabel")
         root.addWidget(cnote)
@@ -112,31 +112,31 @@ class DownloaderPage(QWidget):
         pl = QVBoxLayout(progress_frame)
         pl.setContentsMargins(14, 12, 14, 12)
         pl.setSpacing(8)
-        self.status_label = QLabel("Siap")
+        self.status_label = QLabel("Ready")
         self.status_label.setObjectName("statusLabel")
         pl.addWidget(self.status_label)
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
         pl.addWidget(self.progress_bar)
-        self.detail_label = QLabel("Kecepatan: -   |   ETA: -")
+        self.detail_label = QLabel("Speed: -   |   ETA: -")
         self.detail_label.setObjectName("detailLabel")
         pl.addWidget(self.detail_label)
         root.addWidget(progress_frame)
 
         btn_row = QHBoxLayout()
-        self.download_btn = QPushButton("Mulai Unduh")
+        self.download_btn = QPushButton("Start download")
         self.download_btn.setObjectName("primaryBtn")
         self.download_btn.clicked.connect(self.start_download)
         btn_row.addWidget(self.download_btn)
 
-        self.cancel_btn = QPushButton("Batalkan")
+        self.cancel_btn = QPushButton("Cancel")
         self.cancel_btn.setObjectName("dangerBtn")
         self.cancel_btn.setEnabled(False)
         self.cancel_btn.clicked.connect(self.cancel_download)
         btn_row.addWidget(self.cancel_btn)
 
-        self.clear_btn = QPushButton("Bersihkan Log")
+        self.clear_btn = QPushButton("Clear Log")
         self.clear_btn.setObjectName("cleanLogBtn")
         self.clear_btn.clicked.connect(lambda: self.log_output.clear())
         btn_row.addWidget(self.clear_btn)
@@ -156,7 +156,7 @@ class DownloaderPage(QWidget):
 
     def choose_folder(self):
         folder = QFileDialog.getExistingDirectory(
-            self, "Pilih Folder Keluaran", self.output_dir
+            self, "Select target folder", self.output_dir
         )
         if folder:
             self.output_dir = folder
@@ -183,17 +183,17 @@ class DownloaderPage(QWidget):
 
         url = self.url_input.text().strip()
         if not url:
-            QMessageBox.warning(self, "Peringatan", "URL tidak boleh kosong.")
+            QMessageBox.warning(self, "Warning", "You must enter URL.")
             self.most_played_cb.setChecked(False)
             return
 
         self.progress_bar.setValue(0)
-        self.detail_label.setText("Memeriksa heatmap...")
-        self.status_label.setText("Memeriksa heatmap URL...")
+        self.detail_label.setText("Heatmap checking...")
+        self.status_label.setText("Heatmap URL checking...")
         self.download_btn.setEnabled(False)
         self.cancel_btn.setEnabled(True)
         self.log("=" * 60)
-        self.log(f"Memeriksa heatmap: {url}")
+        self.log(f"Heatmap checking: {url}")
 
         self.heatmap_worker = HeatmapCheckWorker(
             url=url,
@@ -207,21 +207,21 @@ class DownloaderPage(QWidget):
         self.heatmap_worker = None
         self.download_btn.setEnabled(True)
         self.cancel_btn.setEnabled(False)
-        self.detail_label.setText("Kecepatan: -   |   ETA: -")
+        self.detail_label.setText("Speed: -   |   ETA: -")
 
         if error:
-            self.status_label.setText("Pemeriksaan dibatalkan" if "dibatalkan" in error.lower() else "Gagal memeriksa heatmap")
-            if "dibatalkan" not in error.lower():
-                QMessageBox.warning(self, "Gagal Memeriksa URL", error)
+            self.status_label.setText("Checking canceled" if "canceled" in error.lower() else "Heatmap failed")
+            if "canceled" not in error.lower():
+                QMessageBox.warning(self, "Invalid URL", error)
             self.most_played_cb.setChecked(False)
             return
 
         if not has_heatmap:
-            self.status_label.setText("Heatmap tidak ditemukan")
+            self.status_label.setText("Can't found heatmap")
             QMessageBox.information(
                 self,
-                "Heatmap Tidak Tersedia",
-                "URL yang diberikan tidak memiliki data heatmap, silakan masukkan url yang lain!",
+                "Can't found heatmap",
+                "Given URL didn't contain heatmap data, please change the url!",
                 QMessageBox.Ok,
             )
             self.most_played_cb.setChecked(False)
@@ -230,12 +230,12 @@ class DownloaderPage(QWidget):
         start_seg = float(segment["start"])
         end_seg = float(segment["end"])
         message = (
-            "Benar Anda akan download segmen most played "
+            "Are you want to download most played segment at"
             f"{start_seg:.0f}-{end_seg:.0f}?"
         )
         reply = QMessageBox.question(
             self,
-            "Konfirmasi Most Played Segment",
+            "Confirm Most Played Segment",
             message,
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No,
@@ -244,9 +244,9 @@ class DownloaderPage(QWidget):
         if reply == QMessageBox.Yes:
             self.start_most_played_download(segment)
         else:
-            self.status_label.setText("Siap")
+            self.status_label.setText("Ready")
             self.progress_bar.setValue(0)
-            self.detail_label.setText("Kecepatan: -   |   ETA: -")
+            self.detail_label.setText("Speed: -   |   ETA: -")
             self.most_played_cb.setChecked(False)
 
     def start_most_played_download(self, segment: dict):
@@ -257,8 +257,8 @@ class DownloaderPage(QWidget):
         preset = self.compression_combo.currentData()
 
         self.progress_bar.setValue(0)
-        self.status_label.setText("Memulai unduhan segmen...")
-        self.detail_label.setText("Kecepatan: -   |   ETA: -")
+        self.status_label.setText("Downloading...")
+        self.detail_label.setText("Speed: -   |   ETA: -")
         self._set_busy(True)
         self.log("=" * 60)
         self.log(
@@ -266,7 +266,7 @@ class DownloaderPage(QWidget):
         )
         self.log(f"Folder: {self.output_dir}")
         self.log(f"Preset output: {preset}")
-        self.log(f"Cookie browser: {browser or 'tidak ada'}")
+        self.log(f"Cookie browser: {browser or 'none'}")
 
         self.worker = MostPlayedDownloadWorker(
             url=self.url_input.text().strip(),
@@ -283,7 +283,7 @@ class DownloaderPage(QWidget):
     def start_download(self):
         url = self.url_input.text().strip()
         if not url:
-            QMessageBox.warning(self, "Peringatan", "URL tidak boleh kosong.")
+            QMessageBox.warning(self, "Warning", "URL is mandatory.")
             return
 
         if self.has_active_worker():
@@ -295,15 +295,15 @@ class DownloaderPage(QWidget):
 
         browser = self.cookies_combo.currentData()
         self.progress_bar.setValue(0)
-        self.status_label.setText("Memulai unduhan...")
-        self.detail_label.setText("Kecepatan: -   |   ETA: -")
+        self.status_label.setText("Downloading...")
+        self.detail_label.setText("Speed: -   |   ETA: -")
         self.download_btn.setEnabled(False)
         self.cancel_btn.setEnabled(True)
         self.log("=" * 60)
-        self.log(f"Memulai unduhan: {url}")
+        self.log(f"Downloading: {url}")
         self.log(f"Folder: {self.output_dir}")
         self.log(f"Preset output: {self.compression_combo.currentData()}")
-        self.log(f"Cookie browser: {browser or 'tidak ada'}")
+        self.log(f"Cookie browser: {browser or 'none'}")
 
         self.worker = DownloadWorker(
             url=url,
@@ -321,21 +321,21 @@ class DownloaderPage(QWidget):
     def cancel_download(self):
         if self.heatmap_worker and self.heatmap_worker.isRunning():
             self.heatmap_worker.cancel()
-            self.status_label.setText("Membatalkan pemeriksaan heatmap...")
-            self.log("Permintaan pembatalan pemeriksaan heatmap dikirim.")
+            self.status_label.setText("Heatmap canceled...")
+            self.log("Heatmap cancel request sent.")
             self.cancel_btn.setEnabled(False)
             return
 
         if self.worker and self.worker.isRunning():
             self.worker.cancel()
-            self.status_label.setText("Membatalkan...")
-            self.log("Permintaan pembatalan dikirim.")
+            self.status_label.setText("Cancellation...")
+            self.log("Cancellation request sent.")
             self.cancel_btn.setEnabled(False)
 
     def on_progress(self, percent: float, speed: str, eta: str, status: str):
         self.progress_bar.setValue(max(0, min(100, int(percent))))
         self.status_label.setText(status)
-        self.detail_label.setText(f"Kecepatan: {speed}   |   ETA: {eta}")
+        self.detail_label.setText(f"Speed: {speed}   |   ETA: {eta}")
 
     def on_finished(self, success: bool, filepath: str, info: dict):
         self.download_btn.setEnabled(True)
@@ -343,16 +343,16 @@ class DownloaderPage(QWidget):
 
         if success:
             self.progress_bar.setValue(100)
-            self.status_label.setText("Selesai ✓")
+            self.status_label.setText("Done ✓")
             self.log("-" * 60)
-            self.log(f"Judul  : {info.get('title', '-')}")
-            self.log(f"Situs  : {info.get('extractor_key', '-')}")
+            self.log(f"Title  : {info.get('title', '-')}")
+            self.log(f"Origin  : {info.get('extractor_key', '-')}")
             if info.get("filepath"):
                 self.log(f"File   : {info['filepath']}")
             self.log(f"Folder : {os.path.abspath(self.output_dir)}")
             self.log("-" * 60)
         else:
-            self.status_label.setText("Gagal / Dibatalkan")
+            self.status_label.setText("Failed / canceled")
 
         self.worker = None
         if self.most_played_cb.isChecked():
