@@ -3,6 +3,7 @@ import sys
 
 from PySide6 import QtCore, QtWidgets
 from PySide6.QtCore import Qt, QTimer, QSize
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
     QLineEdit, QMessageBox, QProgressBar, QPushButton,
@@ -566,15 +567,15 @@ class DownloadByUrlDialog(QDialog):
 
         self.btn_cancel = QPushButton("Cancel")
         self.btn_cancel.setStyleSheet("font-weight: 600; font-size: 14px;")
-        self.btn_cancel.setMaximumSize(QtCore.QSize(100, 35))
-        self.btn_cancel.setMinimumSize(QtCore.QSize(100, 35))
+        self.btn_cancel.setMaximumSize(QtCore.QSize(85, 35))
+        self.btn_cancel.setMinimumSize(QtCore.QSize(85, 35))
         self.btn_cancel.setEnabled(False)
         self.btn_cancel.clicked.connect(self.cancel_download)
 
         self.btn_close = QPushButton("Close")
         self.btn_close.setStyleSheet("font-weight: 600; font-size: 14px; color: #000000;")
-        self.btn_close.setMaximumSize(QtCore.QSize(100, 35))
-        self.btn_close.setMinimumSize(QtCore.QSize(100, 35))
+        self.btn_close.setMaximumSize(QtCore.QSize(85, 35))
+        self.btn_close.setMinimumSize(QtCore.QSize(85, 35))
         self.btn_close.clicked.connect(self.finish_dialog)
 
         footer.addWidget(self.most_played_cb)
@@ -992,7 +993,7 @@ class CutterPage(QWidget):
         self._build_ui()
         self._wire_preview()
 
-        self.timeline.setMinimumHeight(160)
+        self.timeline.setMinimumHeight(170)
         self.timeline.text_double_click.connect(self._on_text_double_click)
 
     def _on_text_double_click(self, text_id: int):
@@ -1160,6 +1161,7 @@ class CutterPage(QWidget):
 
         self.toolbar.addSeparator()
         self.act_cut = self._make_action("🎬", "Start video cutting")
+        # self.act_cut.setIcon(QIcon("./assets/screenshot-recognition.svg"))
         self.act_cut.triggered.connect(self.start_cut)
         self.toolbar.addAction(self.act_cut)
 
@@ -1177,25 +1179,31 @@ class CutterPage(QWidget):
         self.toolbar.addAction(self.act_compress)
         self.toolbar.addSeparator()
 
-        self.act_reset = self._make_action("↺", "Reset segment to 0 – duration")
+        self.act_reset = self._make_action("🕙", "Reset segment to 0 – duration")
         self.act_reset.triggered.connect(self._reset_range)
         self.toolbar.addAction(self.act_reset)
 
-
         self.act_add_text = self._make_action("+t", "Add text at playhead position")
+        self.act_add_text.setIcon(QIcon("./assets/text.svg"))
         self.act_add_text.triggered.connect(self._add_text_at_playhead)
         self.toolbar.addAction(self.act_add_text)
 
         self.act_clear_texts = self._make_action("🗑t", "Clear all texts in timeline")
+        self.act_clear_texts.setIcon(QIcon("./assets/clear_text.svg"))
         self.act_clear_texts.triggered.connect(self._clear_all_texts)
         self.toolbar.addAction(self.act_clear_texts)
+        self.toolbar.addSeparator()
+        self.toolbar.addSeparator()
 
         self.act_cancel = self._make_action("✖", "Cancel process immediately")
+        self.act_cancel.setIcon(QIcon("./assets/cancel-process.svg"))
         self.act_cancel.triggered.connect(self.cancel_cut)
         self.act_cancel.setEnabled(False)
         self.toolbar.addAction(self.act_cancel)
+        self.toolbar.addSeparator()
 
         self.act_clear_log = self._make_action("🗑", "Clear process log")
+        self.act_clear_log.setIcon(QIcon("./assets/clear_log.svg"))
         self.act_clear_log.triggered.connect(lambda: self.log_output.clear())
         self.toolbar.addAction(self.act_clear_log)
 
