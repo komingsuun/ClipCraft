@@ -196,6 +196,12 @@ class VideoPreviewWidget(QWidget):
         self._time_label.adjustSize()
         self._stack.currentChanged.connect(self._on_stack_changed)
 
+    def dragEnterEvent(self, e):
+        e.ignore()
+
+    def dropEvent(self, e):
+        e.ignore()
+
     def _on_stack_changed(self, index: int):
         self._play_btn.raise_()
         self._time_label.raise_()

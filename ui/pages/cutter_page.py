@@ -3,7 +3,7 @@ import sys
 
 from PySide6 import QtCore, QtWidgets
 from PySide6.QtCore import Qt, QTimer, QSize
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QDragEnterEvent, QDropEvent, QFont
 from PySide6.QtWidgets import (
     QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
     QLineEdit, QMessageBox, QProgressBar, QPushButton,
@@ -962,6 +962,66 @@ class DownloadByUrlDialog(QDialog):
         self.request_cancel()
         super().reject()
 
+class FileDropFrame(QFrame):
+    """QFrame yang menerima drag & drop file dari OS lalu memanggil callback."""
+    files_dropped = QtCore.Signal(list)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAcceptDrops(True)
+        self._parent = parent
+        self._normal_style = ""
+        self._hover_style = (
+            "QFrame#editorContainer {"
+            " background-color: #1a1a1a;"
+            " border-radius: 12px;"
+            " border: 2px solid #4caf50;"
+            "}"
+        )
+
+    def dragEnterEvent(self, event):
+        if event.mimeData().hasUrls():
+            # hanya terima kalau ada file video valid
+            ok = any(
+                os.path.isfile(u.toLocalFile())
+                for u in event.mimeData().urls()
+                if u.toLocalFile()
+            )
+            if ok:
+                event.acceptProposedAction()
+                self._apply_hover(True)
+                return
+        event.ignore()
+
+    def dragLeaveEvent(self, event):
+        self._apply_hover(False)
+
+    def dropEvent(self, event):
+        self._apply_hover(False)
+        paths = [
+            u.toLocalFile()
+            for u in event.mimeData().urls()
+            if u.toLocalFile() and os.path.isfile(u.toLocalFile())
+        ]
+        if paths:
+            self.files_dropped.emit(paths)
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def _apply_hover(self, hover: bool):
+        if hover:
+            self.setStyleSheet(self._hover_style)
+        else:
+            # kembalikan style semula
+            self.setStyleSheet("""
+                #editorContainer {
+                    background-color: #1a1a1a;
+                    border-radius: 12px;
+                    border: 1px solid #333;
+                }
+            """)
+
 class CutterPage(QWidget):
     navigate_to_menu = QtCore.Signal(int)
 
@@ -1208,7 +1268,7 @@ class CutterPage(QWidget):
         self.toolbar.addAction(self.act_clear_log)
 
         # editor container
-        editor_container = QFrame()
+        editor_container = FileDropFrame()
         editor_container.setObjectName("editorContainer")
         editor_container.setStyleSheet("""
             #editorContainer {
@@ -1321,6 +1381,45 @@ class CutterPage(QWidget):
         self.log_output = LogWidget()
         self.log_output.setFixedHeight(100)
         root.addWidget(self.log_output, stretch=0)
+        self.editor_container = editor_container
+        self.editor_container.files_dropped.connect(self._on_files_dropped)
+
+    def _on_files_dropped(self, paths: list[str]):
+        """Dipanggil saat user drop file dari OS ke editor area."""
+        if not paths:
+            return
+
+        path = paths[0]  # ambil file pertama
+        if len(paths) > 1:
+            self.log(f"Multiple files dropped, using first: {os.path.basename(path)}")
+
+        # validasi ekstensi (opsional tapi disarankan)
+        ext = os.path.splitext(path)[1].lower()
+        allowed = {".mp4", ".mkv", ".avi", ".mov", ".webm", ".flv", ".ts"}
+        if ext not in allowed:
+            QMessageBox.warning(
+                self,
+                "Unsupported file",
+                f"Ekstensi '{ext or '(none)'}' bukan video yang didukung.\n"
+                f"Didukung: {', '.join(sorted(allowed))}",
+            )
+            return
+
+        # logic sama seperti browse_file: konfirmasi hapus text
+        if self.timeline.texts():
+            ans = QMessageBox.question(
+                self,
+                "Confirmation",
+                "To open new source, all text will be deleted. Continue?",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if ans != QMessageBox.Yes:
+                return
+            self.timeline.clear_texts()
+
+        self.log(f"Dropped file: {path}")
+        self.load_video(path)
 
     def _make_action(self, text: str, tooltip: str):
         act = self.toolbar.addAction(text)
