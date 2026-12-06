@@ -2256,6 +2256,565 @@ class TextBurnInWorker(QThread):
                 except Exception:
                     pass
 
+class LogoBurnInWorker(QThread):
+    progress_changed = Signal(float, str, str, str)
+    log_message = Signal(str)
+    finished_signal = Signal(bool, str)
+
+    def __init__(
+        self,
+        input_path: str,
+        output_dir: str,
+        logo_path: str,
+        logo_width_ratio: float = 0.30,
+        position: str = "top-right",
+        margin: int = 60,
+        opacity: float = 0.4,
+        start_sec: float = 0.0,
+        end_sec: float | None = None,
+        parent=None,
+    ):
+        super().__init__(parent)
+
+        self.logo_path = logo_path
+        self.input_path = input_path
+        self.output_dir = output_dir
+
+        self.logo_width_ratio = max(0.01, min(1.0, float(logo_width_ratio)))
+        self.position = position
+        self.margin = max(0, int(margin))
+        self.opacity = max(0.0, min(1.0, float(opacity)))
+
+        self.start_sec = max(0.0, float(start_sec))
+        self.end_sec = float(end_sec) if end_sec is not None else None
+
+        self._cancel_requested = False
+        self._decode_proc = None
+        self._encode_proc = None
+
+
+    def _build_output_paths(self, output_ext=".mp4"):
+        raw_stem = os.path.splitext(
+            os.path.basename(self.input_path)
+        )[0]
+
+        reserve = len(" [logo] (99)") + len(output_ext) + 8
+        max_stem = max(20, _MAX_STEM_LEN - reserve)
+
+        safe_stem = _sanitize_stem(raw_stem, max_stem)
+
+        output_path = os.path.join(
+            self.output_dir,
+            f"{safe_stem} [logo]{output_ext}"
+        )
+
+        if os.path.exists(output_path):
+            counter = 2
+            stem, ext = os.path.splitext(output_path)
+
+            while os.path.exists(f"{stem} ({counter}){ext}"):
+                counter += 1
+
+            output_path = f"{stem} ({counter}){ext}"
+
+        temp_path = os.path.join(
+            self.output_dir,
+            f"cc_tmp_{uuid.uuid4().hex}{output_ext}"
+        )
+
+        return output_path, temp_path
+
+    """Render bitmap file logo"""
+    def _render_logo(self, width, height):
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QImage
+
+        logo = QImage(self.logo_path)
+
+        if logo.isNull():
+            raise RuntimeError(
+                f"Tidak bisa membaca file PNG: {self.logo_path}"
+            )
+
+        target_width = int(width * self.logo_width_ratio)
+
+        target_height = int(
+            target_width * logo.height() / logo.width()
+        )
+
+        max_width = max(1, width - self.margin * 2)
+        max_height = max(1, height - self.margin * 2)
+
+        scale = min(
+            1.0,
+            max_width / target_width,
+            max_height / target_height
+        )
+
+        target_width = max(1, int(target_width * scale))
+        target_height = max(1, int(target_height * scale))
+
+        logo = logo.scaled(
+            target_width,
+            target_height,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation
+        )
+
+        self.log_message.emit(
+            f"Logo PNG: {logo.width()}x{logo.height()}"
+        )
+
+        return logo
+
+    def _get_logo_position(
+        self, frame_width, frame_height, logo_width, logo_height
+    ):
+        margin = self.margin
+
+        positions = {
+            "top-left": (
+                margin,
+                margin
+            ),
+            "top-right": (
+                frame_width - logo_width - margin,
+                margin
+            ),
+            "bottom-left": (
+                margin,
+                frame_height - logo_height - margin
+            ),
+            "bottom-right": (
+                frame_width - logo_width - margin,
+                frame_height - logo_height - margin
+            ),
+            "center": (
+                (frame_width - logo_width) // 2,
+                (frame_height - logo_height) // 2
+            ),
+        }
+
+        return positions.get(
+            self.position,
+            positions["bottom-right"]
+        )
+
+    def run(self):
+        os.makedirs(self.output_dir, exist_ok=True)
+
+        temp_path = None
+
+        try:
+            from PySide6.QtCore import QPoint
+            from PySide6.QtGui import QImage, QPainter
+
+            if not os.path.isfile(self.input_path):
+                raise RuntimeError("File video sumber tidak ditemukan.")
+
+            if not os.path.isfile(self.logo_path):
+                raise RuntimeError("File SVG logo tidak ditemukan.")
+
+            info = probe_stream_info(self.input_path)
+
+            if not info.get("has_video"):
+                raise RuntimeError("File tidak memiliki stream video.")
+
+            width = int(info.get("width") or 0)
+            height = int(info.get("height") or 0)
+            fps = float(info.get("fps") or 30.0)
+            duration = float(info.get("duration") or 0.0)
+
+            if width <= 0 or height <= 0:
+                raise RuntimeError(
+                    "Tidak bisa membaca resolusi video sumber."
+                )
+
+            if fps <= 0:
+                fps = 30.0
+
+            if duration <= 0:
+                raise RuntimeError(
+                    "Tidak bisa membaca durasi video."
+                )
+
+            if self.start_sec >= duration:
+                raise RuntimeError(
+                    "Waktu mulai melebihi durasi video."
+                )
+
+            end = (
+                min(self.end_sec, duration)
+                if self.end_sec is not None
+                else duration
+            )
+
+            if end <= self.start_sec:
+                raise RuntimeError(
+                    "Waktu akhir harus lebih besar dari waktu mulai."
+                )
+
+            clip_len = end - self.start_sec
+
+            # Render SVG satu kali saja.
+            # Tidak perlu render ulang pada setiap frame.
+            logo_image = self._render_logo(width, height)
+
+            logo_width = logo_image.width()
+            logo_height = logo_image.height()
+
+            logo_x, logo_y = self._get_logo_position(
+                width,
+                height,
+                logo_width,
+                logo_height
+            )
+
+            ffmpeg = get_ffmpeg()
+
+            output_path, temp_path = self._build_output_paths(".mp4")
+
+            frame_bytes = width * height * 3
+            frame_size_arg = f"{width}x{height}"
+
+            # ----------------------------------
+            # FFmpeg Decode
+            # ----------------------------------
+
+            decode_cmd = [
+                ffmpeg,
+                "-hide_banner",
+                "-loglevel", "error",
+                "-ss", f"{self.start_sec:.3f}",
+                "-t", f"{clip_len:.3f}",
+                "-i", self.input_path,
+                "-an",
+                "-vf", "format=rgb24",
+                "-f", "rawvideo",
+                "-pix_fmt", "rgb24",
+                "-s", frame_size_arg,
+                "-r", f"{fps:.6f}",
+                "-"
+            ]
+
+            # ----------------------------------
+            # FFmpeg Encode
+            # ----------------------------------
+
+            encode_cmd = [
+                ffmpeg,
+                "-hide_banner",
+                "-loglevel", "error",
+                "-y",
+
+                "-f", "rawvideo",
+                "-pix_fmt", "rgb24",
+                "-s", frame_size_arg,
+                "-r", f"{fps:.6f}",
+                "-i", "-",
+
+                "-ss", f"{self.start_sec:.3f}",
+                "-t", f"{clip_len:.3f}",
+                "-i", self.input_path,
+
+                "-map", "0:v:0",
+                "-map", "1:a?",
+
+                "-c:v", "libx264",
+                "-preset", "medium",
+                "-crf", "20",
+                "-pix_fmt", "yuv420p",
+
+                "-colorspace", "bt709",
+                "-color_primaries", "bt709",
+                "-color_trc", "bt709",
+                "-color_range", "tv",
+
+                "-c:a", "aac",
+                "-b:a", "192k",
+
+                "-movflags", "+faststart",
+
+                "-progress", "pipe:1",
+                "-nostats",
+
+                temp_path
+            ]
+
+            self.log_message.emit(
+                f"Burn-in logo: {os.path.basename(self.logo_path)}"
+            )
+
+            self.log_message.emit(
+                f"Video: {width}x{height} @ {fps:.3f} fps"
+            )
+
+            self.log_message.emit(
+                f"Logo position: {self.position}; "
+                f"opacity: {self.opacity:.2f}"
+            )
+
+            self.progress_changed.emit(
+                0.0, "-", "-", "Memproses logo..."
+            )
+
+            self._decode_proc = subprocess.Popen(
+                decode_cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE
+            )
+
+            self._encode_proc = subprocess.Popen(
+                encode_cmd,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                bufsize=0
+            )
+
+            frame_index = 0
+            total_frames = max(
+                1, int(round(clip_len * fps))
+            )
+
+            def drain_progress():
+                if not self._encode_proc or not self._encode_proc.stdout:
+                    return
+
+                import select
+
+                fd = self._encode_proc.stdout.fileno()
+
+                ready, _, _ = select.select(
+                    [fd], [], [], 0
+                )
+
+                if not ready:
+                    return
+
+                line = self._encode_proc.stdout.readline()
+
+                if not line:
+                    return
+
+                line = line.decode(errors="ignore").strip()
+
+                if line.startswith("out_time_ms="):
+                    try:
+                        elapsed = (
+                            int(line.split("=", 1)[1]) / 1_000_000
+                        )
+
+                        pct = min(
+                            99.0,
+                            max(0.0, elapsed / clip_len * 100)
+                        )
+
+                        self.progress_changed.emit(
+                            pct, "-", "-", "Memproses logo..."
+                        )
+
+                    except ValueError:
+                        pass
+
+            # ----------------------------------
+            # Frame Processing
+            # ----------------------------------
+
+            while True:
+                if self._cancel_requested:
+                    raise RuntimeError(
+                        "Pemrosesan dibatalkan."
+                    )
+
+                raw = self._decode_proc.stdout.read(frame_bytes)
+
+                if not raw or len(raw) < frame_bytes:
+                    break
+
+                src_image = QImage(
+                    raw,
+                    width,
+                    height,
+                    width * 3,
+                    QImage.Format.Format_RGB888
+                )
+
+                out_image = QImage(
+                    width,
+                    height,
+                    QImage.Format.Format_RGB888
+                )
+
+                painter = QPainter(out_image)
+
+                # Gambar frame sumber
+                painter.drawImage(0, 0, src_image)
+
+                # Burn-in logo
+                painter.setOpacity(self.opacity)
+
+                painter.drawImage(
+                    QPoint(logo_x, logo_y),
+                    logo_image
+                )
+
+                painter.end()
+
+                data = out_image.constBits().tobytes()
+
+                expected = width * height * 3
+
+                if len(data) != expected:
+                    bpl = out_image.bytesPerLine()
+                    mv = memoryview(data)
+
+                    rows = []
+
+                    for y in range(height):
+                        off = y * bpl
+                        rows.append(
+                            mv[off:off + width * 3]
+                        )
+
+                    data = b"".join(rows)
+
+                self._encode_proc.stdin.write(data)
+
+                frame_index += 1
+
+                if frame_index % 5 == 0 or frame_index == total_frames:
+                    drain_progress()
+
+                    pct = min(
+                        99.0,
+                        frame_index / total_frames * 100
+                    )
+
+                    self.progress_changed.emit(
+                        pct, "-", "-", "Memproses logo..."
+                    )
+
+            # ----------------------------------
+            # Finish Encoding
+            # ----------------------------------
+
+            try:
+                self._encode_proc.stdin.close()
+            except Exception:
+                pass
+
+            self._decode_proc.wait()
+
+            decode_stderr = self._decode_proc.stderr.read()
+
+            if self._decode_proc.returncode != 0:
+                raise RuntimeError(
+                    "FFmpeg decode gagal: "
+                    + decode_stderr.decode(errors="ignore")[-1200:]
+                )
+
+            # Baca sisa progress
+            if self._encode_proc.stdout:
+                for line in self._encode_proc.stdout:
+                    line = line.decode(errors="ignore").strip()
+
+                    if line.startswith("out_time_ms="):
+                        try:
+                            elapsed = (
+                                int(line.split("=", 1)[1]) / 1_000_000
+                            )
+
+                            pct = min(
+                                99.0,
+                                max(0.0, elapsed / clip_len * 100)
+                            )
+
+                            self.progress_changed.emit(
+                                pct, "-", "-", "Memproses logo..."
+                            )
+
+                        except ValueError:
+                            pass
+
+            rc = self._encode_proc.wait()
+
+            stderr = (
+                self._encode_proc.stderr.read()
+                if self._encode_proc.stderr
+                else b""
+            )
+
+            if rc != 0:
+                raise RuntimeError(
+                    "FFmpeg encode gagal: "
+                    + stderr.decode(errors="ignore")[-1200:]
+                )
+
+            if not os.path.isfile(temp_path) or os.path.getsize(temp_path) == 0:
+                raise RuntimeError(
+                    "FFmpeg tidak menghasilkan file output."
+                )
+
+            os.replace(temp_path, output_path)
+            temp_path = None
+
+            self.progress_changed.emit(
+                100.0, "-", "-", "Burn-in logo selesai"
+            )
+
+            self.log_message.emit(
+                f"Hasil: {output_path}"
+            )
+
+            self.finished_signal.emit(
+                True, output_path
+            )
+
+        except Exception as exc:
+            self.log_message.emit(f"Error: {exc}")
+
+            self.finished_signal.emit(
+                False, str(exc)
+            )
+
+        finally:
+            for proc in (
+                self._decode_proc,
+                self._encode_proc
+            ):
+                if proc and proc.poll() is None:
+                    try:
+                        proc.terminate()
+                        proc.wait(timeout=3)
+                    except Exception:
+                        try:
+                            proc.kill()
+                        except Exception:
+                            pass
+
+            self._decode_proc = None
+            self._encode_proc = None
+
+            if temp_path and os.path.exists(temp_path):
+                try:
+                    os.remove(temp_path)
+                except OSError:
+                    pass
+
+    def cancel(self):
+        self._cancel_requested = True
+
+        for proc in (
+            self._decode_proc,
+            self._encode_proc
+        ):
+            if proc and proc.poll() is None:
+                try:
+                    proc.terminate()
+                except Exception:
+                    pass
+
 
 # ============================================================
 # Thumbnail strip untuk cutter

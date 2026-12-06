@@ -149,10 +149,15 @@ class VideoPreviewWidget(QWidget):
         self._stack.setStackingMode(QStackedLayout.StackAll)
 
         self._image_label = QLabel(self)
-        self._image_label.setAlignment(Qt.AlignCenter)
-        self._image_label.setStyleSheet("background-color: #000; color: #64748b;")
+        self._image_label.setStyleSheet("""
+            background-color: #000; 
+            color: #ca74d3;
+            border: none; 
+            font-size: 16px;
+            """)
+        self._image_label.setAlignment(Qt.AlignHCenter | Qt.AlignBottom)
         self._image_label.setScaledContents(False)
-        self._image_label.setText("Preview not ready")
+        self._image_label.setText("Preview not ready\n please drag and drop video file here...\n\n")
         self._image_label.setMinimumSize(0, 0)
         self._image_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         self._stack.addWidget(self._image_label)
@@ -235,8 +240,18 @@ class VideoPreviewWidget(QWidget):
         self._player.setSource(QUrl())
         self._reset_state()
         self._current_pix = None
-        self._image_label.setText("Preview not ready")
+        self._image_label.setAlignment(Qt.AlignHCenter | Qt.AlignBottom)
+        self._image_label.setStyleSheet("""
+                    font-size: 16px;
+                    background-color: #000;
+                    color: #ca74d3;
+                    """)
+        self._image_label.setScaledContents(False)
+        self._image_label.setMinimumSize(0, 0)
+        self._image_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+
         self._image_label.setPixmap(QPixmap())
+        self._image_label.setText("Preview not ready\n please drag and drop video file here...\n\n")
         self._stack.setCurrentIndex(0)
 
     def _reset_state(self):

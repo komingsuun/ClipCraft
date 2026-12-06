@@ -199,6 +199,8 @@ class MainWindow(QMainWindow):
             self.btn_settings
         ):
             b.setChecked(b is btn)
+        if index == 0:
+            self.page_cutter.refresh_settings()
 
         self.pages.setCurrentIndex(index)
 

@@ -9,6 +9,10 @@ class LogWidget(QTextEdit):
         super().__init__()
         self.setReadOnly(True)
         self.setFont(QFont("Consolas", 9))
+        self.setStyleSheet("""
+            background-color: black; color: lightgreen;
+            border-radius: 10px;
+        """)
 
     def append_log(self, text: str):
         self.append(text)
