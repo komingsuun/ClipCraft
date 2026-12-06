@@ -3,6 +3,10 @@ import json
 import os
 
 DEFAULTS = {
+    "cutter": {
+                "re_encode": False,
+                "add_watermark": False,
+            },
     "paths": {
         "download_dir": "downloads",
         "compressed_dir": "downloads/compressed",

@@ -15,7 +15,8 @@ from core.downloader import COOKIE_BROWSERS
 from core.ffmpeg import probe_media
 from core.segment_workers import HeatmapCheckWorker, MostPlayedDownloadWorker
 from core.video_cutter import ensure_cut_dir
-from core.workers import CutterWorker, TextBurnInWorker, ThumbnailWorker, ClipCraftDownloadWorker
+from core.workers import CutterWorker, TextBurnInWorker, ThumbnailWorker, ClipCraftDownloadWorker, LogoBurnInWorker
+from core.config import load_config
 from ui.widgets.custom_title_bar import CustomTitleBar
 from ui.widgets.log_widget import LogWidget
 from ui.widgets.text_edit_dialog import TextEditDialog
@@ -499,10 +500,6 @@ class DownloadByUrlDialog(QDialog):
 
         self.log_output = LogWidget()
         self.log_output.setMaximumHeight(70)
-        self.log_output.setStyleSheet("""
-            background-color: black; color: #33FF33;
-            border-radius: 2px;
-        """)
         body.addWidget(self.log_output)
 
         main_layout.addWidget(frame, stretch=1)
@@ -1038,7 +1035,7 @@ class CutterPage(QWidget):
 
         self._preview_timer = QTimer()
         self._preview_timer.setSingleShot(True)
-        self._preview_timer.setInterval(50)
+        self._preview_timer.setInterval(30)
         self._preview_timer.timeout.connect(self._update_preview_frame)
         self._pending_preview_time = 0.0
 
@@ -1145,6 +1142,18 @@ class CutterPage(QWidget):
         else:
             self.preview_widget.play()
 
+    def refresh_settings(self):
+        cfg = load_config()
+        cutter_cfg = cfg.get("cutter", {})
+
+        self.reencode_cb.setChecked(
+            cutter_cfg.get("re_encode", False)
+        )
+
+        self.watermark_cb.setChecked(
+            cutter_cfg.get("add_watermark", False)
+        )
+
     # ---------- UI ----------
     def _build_ui(self):
         root = QVBoxLayout(self)
@@ -1162,8 +1171,8 @@ class CutterPage(QWidget):
         self.toolbar = QToolBar()
         self.toolbar.setIconSize(QSize(32, 32))
         self.toolbar.setOrientation(Qt.Vertical)
-        self.toolbar.setMinimumWidth(48)  # lebar toolbar
-        self.toolbar.setMinimumHeight(200)  # beri tinggi supaya tidak runtuh
+        self.toolbar.setMinimumWidth(40)  # lebar toolbar
+        self.toolbar.setMinimumHeight(490)  # beri tinggi supaya tidak runtuh
         self.toolbar.setMovable(False)
         self.toolbar.setStyleSheet("""
             QToolBar {
@@ -1221,7 +1230,6 @@ class CutterPage(QWidget):
 
         self.toolbar.addSeparator()
         self.act_cut = self._make_action("🎬", "Start video cutting")
-        # self.act_cut.setIcon(QIcon("./assets/screenshot-recognition.svg"))
         self.act_cut.triggered.connect(self.start_cut)
         self.toolbar.addAction(self.act_cut)
 
@@ -1253,7 +1261,6 @@ class CutterPage(QWidget):
         self.act_clear_texts.triggered.connect(self._clear_all_texts)
         self.toolbar.addAction(self.act_clear_texts)
         self.toolbar.addSeparator()
-        self.toolbar.addSeparator()
 
         self.act_cancel = self._make_action("✖", "Cancel process immediately")
         self.act_cancel.setIcon(QIcon("./assets/cancel-process.svg"))
@@ -1262,10 +1269,10 @@ class CutterPage(QWidget):
         self.toolbar.addAction(self.act_cancel)
         self.toolbar.addSeparator()
 
-        self.act_clear_log = self._make_action("🗑", "Clear process log")
-        self.act_clear_log.setIcon(QIcon("./assets/clear_log.svg"))
+        self.act_clear_log = self._make_action("🗑", "Clear workspace")
+        self.act_clear_log.setIcon(QIcon("./assets/clear-workspace.svg"))
         self.act_clear_log.triggered.connect(lambda: self.log_output.clear())
-        self.toolbar.addAction(self.act_clear_log)
+        self.act_clear_log.triggered.connect(lambda : self._on_clear_all())
 
         # editor container
         editor_container = FileDropFrame()
@@ -1289,14 +1296,15 @@ class CutterPage(QWidget):
         self.file_label = QLabel("No selected files")
         self.file_label.setObjectName("sourceFileLabel")
         self.file_label.setWordWrap(True)
-        self.file_label.setFixedHeight(40)
+        self.file_label.setFixedHeight(50)
         self.file_label.setContentsMargins(12, 10, 12, 6)
         self.file_label.setStyleSheet("""
             #sourceFileLabel {
                 color: #e0e0e0;
-                font-size: 13px;
+                font-size: 12px;
                 font-weight: 300;
                 background: transparent;
+                text-align: left;
             }
         """)
         self.file_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -1375,14 +1383,54 @@ class CutterPage(QWidget):
         self.reencode_cb = QCheckBox(
             "Re-encode frame-by-frame for acuracy - slightly slower"
         )
-        root.addWidget(self.reencode_cb, stretch=0)
+        self.watermark_cb = QCheckBox(
+            "Add watermark in video"
+        )
 
-        root.addWidget(self._label("Log"), stretch=0)
+        root.addWidget(self.reencode_cb, stretch=0)
+        root.addWidget(self.watermark_cb, stretch=1)
+
+        self.refresh_settings()
+
+        foot_frame = QFrame()
+        foot_row = QVBoxLayout(foot_frame)
+        foot_row.setContentsMargins(0,0,0,0)
+        foot_row.setSpacing(0)
+
+        foot_lv1_frame = QFrame()
+        foot_lv1_row = QHBoxLayout(foot_lv1_frame)
+        foot_lv1_row.addWidget(self._label("Log"), stretch=1)
+
+        clear_log_btn = QPushButton()
+        clear_log_btn.setIcon(QIcon("assets/clear_log.svg"))
+        clear_log_btn.setToolTip("Clear log")
+        clear_log_btn.setIconSize(QSize(24, 24))
+        clear_log_btn.setFixedSize(32, 32)
+        clear_log_btn.clicked.connect(lambda : self.log_output.clear())
+        foot_lv1_row.addWidget(clear_log_btn, stretch=0)
+
+        foot_row.addWidget(foot_lv1_frame)
+
         self.log_output = LogWidget()
-        self.log_output.setFixedHeight(100)
-        root.addWidget(self.log_output, stretch=0)
+        self.log_output.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.log_output.setMaximumHeight(500)
+
+        foot_row.addWidget(foot_lv1_frame)
+        foot_row.addWidget(self.log_output)
+
+        root.addWidget(foot_frame)
+
         self.editor_container = editor_container
         self.editor_container.files_dropped.connect(self._on_files_dropped)
+
+    def _on_clear_all(self):
+        self.preview_widget.clear()
+        self.timeline.clear_texts()
+        self.timeline.clear_thumbnails()
+        self.timeline.set_range(0.0, 0.0)
+        self.start_input.setText("0:00.00")
+        self.end_input.setText("0:00.00")
+        self.timeline.update()
 
     def _on_files_dropped(self, paths: list[str]):
         """Dipanggil saat user drop file dari OS ke editor area."""
@@ -1688,8 +1736,8 @@ class CutterPage(QWidget):
             QMessageBox.warning(self, "Time!!", "Ending time must  > starting time.")
             return
 
-        out_dir = ensure_cut_dir()
-        self.log(f"Output: {out_dir}")
+        self.outdir = ensure_cut_dir()
+        self.log(f"Output: {self.outdir}")
 
         texts = self.timeline.texts()
         has_texts = bool(texts)
@@ -1707,7 +1755,7 @@ class CutterPage(QWidget):
             )
             self.worker = TextBurnInWorker(
                 input_path=src,
-                output_dir=out_dir,
+                output_dir=self.outdir,
                 start_sec=start,
                 end_sec=end,
                 texts_as_dict=[t.to_dict() for t in texts],
@@ -1718,11 +1766,12 @@ class CutterPage(QWidget):
             )
             self.worker = CutterWorker(
                 input_path=src,
-                output_dir=out_dir,
+                output_dir=self.outdir,
                 start_sec=start,
                 end_sec=end,
                 reencode=self.reencode_cb.isChecked(),
             )
+
         self.worker.progress_changed.connect(self.on_progress)
         self.worker.log_message.connect(self.log)
         self.worker.finished_signal.connect(self.on_finished)
@@ -1740,15 +1789,45 @@ class CutterPage(QWidget):
         self._set_process_text(status)
 
     def on_finished(self, success: bool, message: str):
+        if success:
+            self.log(f"Cutting completed: {message}")
+            if self.watermark_cb.isChecked():
+                self.worker = LogoBurnInWorker(
+                    input_path=message,
+                    output_dir=self.outdir,
+                    logo_path="assets/clip_craft_square.png",
+                    logo_width_ratio=0.25,
+                    position="top-right",
+                    margin=30,
+                    opacity=0.5,
+                )
+
+                self.worker.progress_changed.connect(self.on_progress)
+                self.worker.log_message.connect(self.log)
+                self.worker.finished_signal.connect(self.on_logo_finished)
+
+                self._set_process_text("Adding logo...")
+                self.worker.start()
+
+        else:
+            self.act_cut.setEnabled(True)
+            self.act_cancel.setEnabled(False)
+            self._set_process_text("Failed / Canceled")
+            self.log(f"Failed: {message}")
+            self.worker = None
+
+    def on_logo_finished(self, success: bool, message: str):
         self.act_cut.setEnabled(True)
         self.act_cancel.setEnabled(False)
+
         if success:
             self.progress_bar.setValue(100)
             self._set_process_text("Done ✓")
             self.log(f"Saved to: {message}")
         else:
-            self._set_process_text("Failed / Canceled")
-            self.log(f"Failed: {message}")
+            self._set_process_text("Logo processing failed")
+            self.log(f"Logo error: {message}")
+
         self.worker = None
 
     def has_active_worker(self) -> bool:

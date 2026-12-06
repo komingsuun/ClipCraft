@@ -66,6 +66,19 @@ class SettingsPage(QWidget):
         form_root.setContentsMargins(0, 0, 0, 0)
         form_root.setSpacing(12)
 
+        # --- Cutter defaults ---
+
+        g_cutter = QGroupBox("Default Video Cutter")
+        f_cutter = QFormLayout(g_cutter)
+        self.reencode_cb = QCheckBox(
+            "Re-encode frame-by-frame for acuracy - slightly slower"
+        )
+        self.watermark_cb = QCheckBox("Add watermark in video")
+
+        f_cutter.addRow("", self.reencode_cb)
+        f_cutter.addRow("", self.watermark_cb)
+        form_root.addWidget(g_cutter)
+
         # --- Paths ---
         g_paths = QGroupBox("Location & Runtime")
         f_paths = QFormLayout(g_paths)
@@ -148,6 +161,10 @@ class SettingsPage(QWidget):
         return w
 
     def _load_into_ui(self, cfg: dict):
+        c = cfg.get("cutter", {})
+        self.reencode_cb.setChecked(bool(c.get("re_encode", False)))
+        self.watermark_cb.setChecked(bool(c.get("add_watermark", False)))
+
         p = cfg["paths"]
         self.download_dir.setText(p["download_dir"])
         self.compressed_dir.setText(p["compressed_dir"])
@@ -171,6 +188,10 @@ class SettingsPage(QWidget):
 
     def _collect(self) -> dict:
         return {
+            "cutter": {
+                "re_encode": self.reencode_cb.isChecked(),
+                "add_watermark": self.watermark_cb.isChecked(),
+            },
             "paths": {
                 "download_dir": self.download_dir.text() or "downloads",
                 "compressed_dir": self.compressed_dir.text() or "downloads/compressed",
