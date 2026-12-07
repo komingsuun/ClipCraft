@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
     QStackedWidget, QVBoxLayout, QWidget, QSizeGrip, QFrame, QSizePolicy,
 )
+from _version import get_version
 
 from core.common import STYLESHEET
 from ui.widgets.custom_title_bar import CustomTitleBar
@@ -96,9 +97,12 @@ class MainWindow(QMainWindow):
         ):
             side_layout.addWidget(b)
 
+        _version_now = f"{get_version()} - ClipCraft"
+
         side_layout.addStretch()
+        side_layout.setObjectName("detailLabel")
         side_layout.addWidget(
-            QLabel("v1.3.0 — ClipCraft", objectName="detailLabel")
+            QLabel(_version_now)
         )
 
         body_layout.addWidget(sidebar)
