@@ -1555,16 +1555,18 @@ class CutterPage(QWidget):
     def on_finished(self, success: bool, message: str):
         if success:
             self.log(f"Cutting completed: {message}")
-            cfg = load_config()
-            c = cfg.get("cutter", {})
-            wa_output_dir = c["output_dir"]
-            wa_logo_path = c["logo_path"]
-            wa_logo_width_ratio = c["logo_width_ratio"]
-            wa_logo_position = c["position"]
-            wa_logo_margin = c["margin"]
-            wa_logo_opacity = c["opacity"]
 
             if self.watermark_cb.isChecked():
+                cfg = load_config()
+                c = cfg.get("cutter", {})
+
+                wa_output_dir = c["output_dir"]
+                wa_logo_path = c["logo_path"]
+                wa_logo_width_ratio = c["logo_width_ratio"]
+                wa_logo_position = c["position"]
+                wa_logo_margin = c["margin"]
+                wa_logo_opacity = c["opacity"]
+
                 self.worker = LogoBurnInWorker(
                     input_path=message,
                     output_dir=wa_output_dir,
@@ -1582,12 +1584,21 @@ class CutterPage(QWidget):
                 self._set_process_text("Adding logo...")
                 self.worker.start()
 
+            else:
+                # Cutting completed without watermark
+                self.act_cut.setEnabled(True)
+                self.act_cancel.setEnabled(False)
+                self._set_process_text("Cutting completed")
+                self.log(f"Output saved: {message}")
+                self.worker = None
+
         else:
             self.act_cut.setEnabled(True)
             self.act_cancel.setEnabled(False)
             self._set_process_text("Failed / Canceled")
             self.log(f"Failed: {message}")
             self.worker = None
+
 
     def on_logo_finished(self, success: bool, message: str):
         self.act_cut.setEnabled(True)
