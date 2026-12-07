@@ -4,9 +4,15 @@ import os
 
 DEFAULTS = {
     "cutter": {
-                "re_encode": False,
-                "add_watermark": False,
-            },
+        "re_encode": False,
+        "add_watermark": False,
+        "output_dir": "",
+        "logo_path": "",
+        "logo_width_ratio": 0.35,
+        "position": None,
+        "margin": 60,
+        "opacity": 0.4,
+    },
     "paths": {
         "download_dir": "downloads",
         "compressed_dir": "downloads/compressed",

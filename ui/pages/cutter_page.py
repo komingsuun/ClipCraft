@@ -196,125 +196,7 @@ class DownloadByUrlDialog(QDialog):
         )
         self.cookies_combo.setCurrentIndex(max(0, idx))
         self.cookies_combo.setMinimumWidth(160)
-        self.cookies_combo.setStyleSheet("""
-                    /* ===== Kotak QComboBox ===== */
-                    QComboBox {
-                        background-color: #273449;
-                        color: #e2e8f0;
-                        border: 1px solid #334155;
-                        border-radius: 4px;
-                        padding: 4px 20px 4px 8px;   /* ruang kanan untuk panah */
-                        min-width: 6em;
-                    }
-
-                    QComboBox:hover {
-                        border: 1px solid #475569;
-                        background-color: #2d3b52;
-                    }
-
-                    QComboBox:focus {
-                        border: 1px solid #3b82f6;
-                    }
-
-                    QComboBox:disabled {
-                        background-color: #1a2333;
-                        color: #64748b;
-                        border: 1px solid #263244;
-                    }
-
-                    /* ===== Tombol dropdown ===== */
-                    QComboBox::drop-down {
-                        subcontrol-origin: padding;
-                        subcontrol-position: top right;
-                        width: 20px;
-                        border-left: 1px solid #334155;
-                        background-color: #2d3b52;
-                        border-top-right-radius: 4px;
-                        border-bottom-right-radius: 4px;
-                    }
-
-                    QComboBox::drop-down:hover {
-                        background-color: #364660;
-                    }
-
-                    /* ===== Panah dropdown ===== */
-                    QComboBox::down-arrow {
-                        /* pakai gambar sendiri, atau biarkan default dengan warna terang */
-                        image: url(assets/down_arrow.svg);
-                        width: 10px;
-                        height: 10px;
-                    }
-
-                    QComboBox::down-arrow:disabled {
-                        image: url(assets/down_arrow.svg);
-                    }
-
-                    /* ===== Teks placeholder (saat editable) ===== */
-                    QComboBox[editable="true"] {
-                        placeholder-text-color: #64748b;
-                    }
-
-                    /* ===== Daftar dropdown (popup item) ===== */
-                    QComboBox QAbstractItemView {
-                        background-color: #1e293b;
-                        color: #e2e8f0;
-                        border: 1px solid #334155;
-                        border-radius: 4px;
-                        selection-background-color: #3b82f6;  /* item terpilih */
-                        selection-color: #ffffff;
-                        outline: none;                         /* hilangkan dotted focus */
-                        padding: 2px;
-                    }
-
-                    /* ===== Item di dalam daftar dropdown ===== */
-                    QComboBox QAbstractItemView::item {
-                        background-color: #1e293b;
-                        color: #e2e8f0;
-                        border: 1px solid #334155;
-                        border-radius: 8px;
-                        selection-background-color: #3b82f6;
-                        selection-color: #ffffff;
-                        outline: none;
-                        padding: 4px;
-                    }
-
-                    QComboBox QAbstractItemView::item:hover {
-                        background-color: #3d3d3d;
-                    }
-
-                    QComboBox QAbstractItemView::item:selected {
-                        background-color: #4a90d9;
-                        color: #ffffff;
-                    }
-
-                    /* ===== Scrollbar vertikal di popup (opsional, biar konsisten dark) ===== */
-                    QComboBox QAbstractItemView QScrollBar:vertical {
-                        background: #2b2b2b;
-                        width: 10px;
-                        margin: 0;
-                        border: none;
-                    }
-
-                    QComboBox QAbstractItemView QScrollBar::handle:vertical {
-                        background: #555555;
-                        min-height: 20px;
-                        border-radius: 5px;
-                    }
-
-                    QComboBox QAbstractItemView QScrollBar::handle:vertical:hover {
-                        background: #6a6a6a;
-                    }
-
-                    QComboBox QAbstractItemView QScrollBar::add-line:vertical,
-                    QComboBox QAbstractItemView QScrollBar::sub-line:vertical {
-                        height: 0;
-                    }
-
-                    QComboBox QAbstractItemView QScrollBar::add-page:vertical,
-                    QComboBox QAbstractItemView QScrollBar::sub-page:vertical {
-                        background: none;
-                    }
-                    """)
+        self.cookies_combo.setStyleSheet(STYLESHEET)
         opt_row.addWidget(self.cookies_combo)
 
         opt_row.setContentsMargins(0, 10, 0, 10)
@@ -326,125 +208,7 @@ class DownloadByUrlDialog(QDialog):
         self.compression_combo.addItem("Balanced — recommended", "Balanced")
         self.compression_combo.addItem("Compact — smaller size", "Compact")
         self.compression_combo.addItem("Small — minimum size", "Small")
-        self.compression_combo.setStyleSheet("""
-                    /* ===== Kotak QComboBox ===== */
-                    QComboBox {
-                        background-color: #273449;
-                        color: #e2e8f0;
-                        border: 1px solid #334155;
-                        border-radius: 4px;
-                        padding: 4px 20px 4px 8px;   /* ruang kanan untuk panah */
-                        min-width: 6em;
-                    }
-
-                    QComboBox:hover {
-                        border: 1px solid #475569;
-                        background-color: #2d3b52;
-                    }
-
-                    QComboBox:focus {
-                        border: 1px solid #3b82f6;
-                    }
-
-                    QComboBox:disabled {
-                        background-color: #1a2333;
-                        color: #64748b;
-                        border: 1px solid #263244;
-                    }
-
-                    /* ===== Tombol dropdown ===== */
-                    QComboBox::drop-down {
-                        subcontrol-origin: padding;
-                        subcontrol-position: top right;
-                        width: 20px;
-                        border-left: 1px solid #334155;
-                        background-color: #2d3b52;
-                        border-top-right-radius: 4px;
-                        border-bottom-right-radius: 4px;
-                    }
-
-                    QComboBox::drop-down:hover {
-                        background-color: #364660;
-                    }
-
-                    /* ===== Panah dropdown ===== */
-                    QComboBox::down-arrow {
-                        /* pakai gambar sendiri, atau biarkan default dengan warna terang */
-                        image: url(assets/down_arrow.svg);
-                        width: 10px;
-                        height: 10px;
-                    }
-
-                    QComboBox::down-arrow:disabled {
-                        image: url(assets/down_arrow.svg);
-                    }
-
-                    /* ===== Teks placeholder (saat editable) ===== */
-                    QComboBox[editable="true"] {
-                        placeholder-text-color: #64748b;
-                    }
-
-                    /* ===== Daftar dropdown (popup item) ===== */
-                    QComboBox QAbstractItemView {
-                        background-color: #1e293b;
-                        color: #e2e8f0;
-                        border: 1px solid #334155;
-                        border-radius: 4px;
-                        selection-background-color: #3b82f6;  /* item terpilih */
-                        selection-color: #ffffff;
-                        outline: none;                         /* hilangkan dotted focus */
-                        padding: 2px;
-                    }
-
-                    /* ===== Item di dalam daftar dropdown ===== */
-                    QComboBox QAbstractItemView::item {
-                        background-color: #1e293b;
-                        color: #e2e8f0;
-                        border: 1px solid #334155;
-                        border-radius: 8px;
-                        selection-background-color: #3b82f6;
-                        selection-color: #ffffff;
-                        outline: none;
-                        padding: 4px;
-                    }
-
-                    QComboBox QAbstractItemView::item:hover {
-                        background-color: #3d3d3d;
-                    }
-
-                    QComboBox QAbstractItemView::item:selected {
-                        background-color: #4a90d9;
-                        color: #ffffff;
-                    }
-
-                    /* ===== Scrollbar vertikal di popup (opsional, biar konsisten dark) ===== */
-                    QComboBox QAbstractItemView QScrollBar:vertical {
-                        background: #2b2b2b;
-                        width: 10px;
-                        margin: 0;
-                        border: none;
-                    }
-
-                    QComboBox QAbstractItemView QScrollBar::handle:vertical {
-                        background: #555555;
-                        min-height: 20px;
-                        border-radius: 5px;
-                    }
-
-                    QComboBox QAbstractItemView QScrollBar::handle:vertical:hover {
-                        background: #6a6a6a;
-                    }
-
-                    QComboBox QAbstractItemView QScrollBar::add-line:vertical,
-                    QComboBox QAbstractItemView QScrollBar::sub-line:vertical {
-                        height: 0;
-                    }
-
-                    QComboBox QAbstractItemView QScrollBar::add-page:vertical,
-                    QComboBox QAbstractItemView QScrollBar::sub-page:vertical {
-                        background: none;
-                    }
-                    """)
+        self.compression_combo.setStyleSheet(STYLESHEET)
         idx = self.compression_combo.findData(
             cfg["downloader"]["compression_preset"]
         )
@@ -1791,15 +1555,24 @@ class CutterPage(QWidget):
     def on_finished(self, success: bool, message: str):
         if success:
             self.log(f"Cutting completed: {message}")
+            cfg = load_config()
+            c = cfg.get("cutter", {})
+            wa_output_dir = c["output_dir"]
+            wa_logo_path = c["logo_path"]
+            wa_logo_width_ratio = c["logo_width_ratio"]
+            wa_logo_position = c["position"]
+            wa_logo_margin = c["margin"]
+            wa_logo_opacity = c["opacity"]
+
             if self.watermark_cb.isChecked():
                 self.worker = LogoBurnInWorker(
                     input_path=message,
-                    output_dir=self.outdir,
-                    logo_path="assets/clip_craft_square.png",
-                    logo_width_ratio=0.25,
-                    position="top-right",
-                    margin=30,
-                    opacity=0.5,
+                    output_dir=wa_output_dir,
+                    logo_path=wa_logo_path,
+                    logo_width_ratio=wa_logo_width_ratio,
+                    position=wa_logo_position,
+                    margin=wa_logo_margin,
+                    opacity=wa_logo_opacity,
                 )
 
                 self.worker.progress_changed.connect(self.on_progress)

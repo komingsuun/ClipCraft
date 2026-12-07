@@ -3,9 +3,10 @@ import os
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFileDialog, QFormLayout, QGroupBox,
     QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
-    QScrollArea, QVBoxLayout, QWidget,
+    QScrollArea, QVBoxLayout, QWidget, QSpinBox, QDoubleSpinBox,
 )
 
+from core.common import STYLESHEET
 from core.config import config_path, load_config, reset_config, save_config
 from core.downloader import COOKIE_BROWSERS
 from core.ffmpeg import ffmpeg_version, get_ffmpeg, get_ffprobe
@@ -46,6 +47,7 @@ class SettingsPage(QWidget):
         super().__init__(parent)
         self._build_ui()
         self._load_into_ui(load_config())
+        self.setStyleSheet(STYLESHEET)
 
     def _build_ui(self):
         outer = QVBoxLayout(self)
@@ -74,9 +76,38 @@ class SettingsPage(QWidget):
             "Re-encode frame-by-frame for acuracy - slightly slower"
         )
         self.watermark_cb = QCheckBox("Add watermark in video")
+        self.wm_output_dir  = _PathRow("dir")
+        self.wm_logo_path = _PathRow("file")
+        self.wm_logo_width_ratio = QLineEdit("0.35")
+        self.wm_position = QComboBox()
+        self.wm_position.setMinimumHeight(35)
+        for label, value in [
+            ("Top left", "top-left"), ("Top right", "top-right"),
+            ("Bottom left", "bottom-left"), ("Bottom right", "bottom-right"),
+        ]:
+            self.wm_position.addItem(label, value)
+        self.wm_margin = QSpinBox()
+        self.wm_margin.setMinimumHeight(35)
+        self.wm_margin.setRange(0, 100)
+        self.wm_margin.setSingleStep(1)
+        self.wm_margin.setValue(60)
 
+        self.wm_opacity = QDoubleSpinBox()
+        self.wm_opacity.setMinimumHeight(35)
+        self.wm_opacity.setRange(0.0, 10.0)
+        self.wm_opacity.setSingleStep(0.1)
+        self.wm_opacity.setDecimals(1)
+        self.wm_opacity.setValue(0.4)
+
+        #  --- Cutter ---
         f_cutter.addRow("", self.reencode_cb)
         f_cutter.addRow("", self.watermark_cb)
+        f_cutter.addRow("Output directory", self.wm_output_dir)
+        f_cutter.addRow("Wallpaper path", self.wm_logo_path)
+        f_cutter.addRow("Wallpaper width ratio", self.wm_logo_width_ratio)
+        f_cutter.addRow("Wallpaper position", self.wm_position)
+        f_cutter.addRow("Wallpaper margin", self.wm_margin)
+        f_cutter.addRow("Wallpaper opacity", self.wm_opacity)
         form_root.addWidget(g_cutter)
 
         # --- Paths ---
@@ -164,6 +195,16 @@ class SettingsPage(QWidget):
         c = cfg.get("cutter", {})
         self.reencode_cb.setChecked(bool(c.get("re_encode", False)))
         self.watermark_cb.setChecked(bool(c.get("add_watermark", False)))
+        self.wm_output_dir.setText(c["output_dir"])
+        self.wm_logo_path.setText(c["logo_path"])
+        self.wm_logo_width_ratio.setText(c["logo_width_ratio"])
+
+        idx = self.wm_position.findData(c.get("position"))
+        self.wm_position.setCurrentIndex(max(0, idx))
+
+        self.wm_margin.setValue(c['margin'])
+
+        self.wm_opacity.setValue(c['opacity'])
 
         p = cfg["paths"]
         self.download_dir.setText(p["download_dir"])
@@ -191,6 +232,12 @@ class SettingsPage(QWidget):
             "cutter": {
                 "re_encode": self.reencode_cb.isChecked(),
                 "add_watermark": self.watermark_cb.isChecked(),
+                "output_dir": self.wm_output_dir.text(),
+                "logo_path": self.wm_logo_path.text(),
+                "logo_width_ratio": self.wm_logo_width_ratio.text(),
+                "position": self.wm_position.currentData(),
+                "margin": self.wm_margin.value(),
+                "opacity": self.wm_opacity.value(),
             },
             "paths": {
                 "download_dir": self.download_dir.text() or "downloads",

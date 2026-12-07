@@ -45,11 +45,211 @@ QLineEdit, QTextEdit, QComboBox {
     color: #e2e8f0;
     selection-background-color: #0ea5e9;
 }
+/* ===== Kotak QComboBox ===== */
+QComboBox {
+    background-color: #273449;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    padding: 4px 20px 4px 8px;   /* ruang kanan untuk panah */
+    min-width: 6em;
+}
+
+QComboBox:hover {
+    border: 1px solid #475569;
+    background-color: #2d3b52;
+}
+
+QComboBox:focus {
+    border: 1px solid #3b82f6;
+}
+
+QComboBox:disabled {
+    background-color: #1a2333;
+    color: #64748b;
+    border: 1px solid #263244;
+}
+
+/* ===== Tombol dropdown ===== */
+QComboBox::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 20px;
+    border-left: 1px solid #334155;
+    background-color: #2d3b52;
+    border-top-right-radius: 4px;
+    border-bottom-right-radius: 4px;
+}
+
+QComboBox::drop-down:hover {
+    background-color: #364660;
+}
+
+/* ===== Panah dropdown ===== */
+QComboBox::down-arrow {
+    /* pakai gambar sendiri, atau biarkan default dengan warna terang */
+    image: url(assets/down_arrow.svg);
+    width: 10px;
+    height: 10px;
+}
+
+QComboBox::down-arrow:disabled {
+    image: url(assets/down_arrow.svg);
+}
+
+/* ===== Teks placeholder (saat editable) ===== */
+QComboBox[editable="true"] {
+    placeholder-text-color: #64748b;
+}
+
+/* ===== Daftar dropdown (popup item) ===== */
 QComboBox QAbstractItemView {
     background-color: #1e293b;
     color: #e2e8f0;
-    selection-background-color: #0ea5e9;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    selection-background-color: #3b82f6;  /* item terpilih */
+    selection-color: #ffffff;
+    outline: none;                         /* hilangkan dotted focus */
+    padding: 2px;
 }
+
+/* ===== Item di dalam daftar dropdown ===== */
+QComboBox QAbstractItemView::item {
+    background-color: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    selection-background-color: #3b82f6;
+    selection-color: #ffffff;
+    outline: none;
+    padding: 4px;
+}
+
+QComboBox QAbstractItemView::item:hover {
+    background-color: #3d3d3d;
+}
+
+QComboBox QAbstractItemView::item:selected {
+    background-color: #4a90d9;
+    color: #ffffff;
+}
+
+/* ===== Scrollbar vertikal di popup (opsional, biar konsisten dark) ===== */
+QComboBox QAbstractItemView QScrollBar:vertical {
+    background: #2b2b2b;
+    width: 10px;
+    margin: 0;
+    border: none;
+}
+
+QComboBox QAbstractItemView QScrollBar::handle:vertical {
+    background: #555555;
+    min-height: 20px;
+    border-radius: 5px;
+}
+
+QComboBox QAbstractItemView QScrollBar::handle:vertical:hover {
+    background: #6a6a6a;
+}
+
+QComboBox QAbstractItemView QScrollBar::add-line:vertical,
+QComboBox QAbstractItemView QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+QComboBox QAbstractItemView QScrollBar::add-page:vertical,
+QComboBox QAbstractItemView QScrollBar::sub-page:vertical {
+    background: none;
+}
+
+
+/* ===== QSpinBox / QDoubleSpinBox ===== */
+QSpinBox, QDoubleSpinBox {
+    background-color: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 4px 6px;
+    padding-right: 24px;
+    selection-background-color: #3b82f6;
+    selection-color: #ffffff;
+    min-height: 20px;
+}
+
+/* Hover / Focus */
+QSpinBox:hover, QDoubleSpinBox:hover {
+    border-color: #475569;
+}
+
+QSpinBox:focus, QDoubleSpinBox:focus {
+    border-color: #3b82f6;
+}
+
+/* Disabled */
+QSpinBox:disabled, QDoubleSpinBox:disabled {
+    background-color: #0f172a;
+    color: #64748b;
+    border-color: #1e293b;
+}
+
+/* ===== Up / Down Buttons ===== */
+QSpinBox::up-button, QDoubleSpinBox::up-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 20px;
+    background-color: #334155;
+    border-left: 1px solid #475569;
+    border-top-right-radius: 7px;
+}
+
+QSpinBox::down-button, QDoubleSpinBox::down-button {
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    width: 20px;
+    background-color: #334155;
+    border-left: 1px solid #475569;
+    border-bottom-right-radius: 7px;
+}
+
+/* Button Hover */
+QSpinBox::up-button:hover,
+QDoubleSpinBox::up-button:hover,
+QSpinBox::down-button:hover,
+QDoubleSpinBox::down-button:hover {
+    background-color: #3b82f6;
+}
+
+/* Button Pressed */
+QSpinBox::up-button:pressed,
+QDoubleSpinBox::up-button:pressed,
+QSpinBox::down-button:pressed,
+QDoubleSpinBox::down-button:pressed {
+    background-color: #2563eb;
+}
+
+/* ===== Arrow Icons ===== */
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {
+    image: url(assets/up_arrow.svg);
+    width: 10px;
+    height: 8px;
+}
+
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
+    image: url(assets/down_arrow.svg);
+    width: 10px;
+    height: 6px;
+}
+
+/* Arrow Disabled */
+QSpinBox::up-arrow:disabled,
+QDoubleSpinBox::up-arrow:disabled,
+QSpinBox::down-arrow:disabled,
+QDoubleSpinBox::down-arrow:disabled {
+    opacity: 0.5;
+}
+
+
 QLineEdit:focus, QComboBox:focus { border: 1px solid #38bdf8; }
 
 QPushButton {
