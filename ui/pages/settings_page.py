@@ -177,7 +177,7 @@ class SettingsPage(QWidget):
         self.save_btn = QPushButton("Save")
         self.save_btn.setObjectName("primaryBtn")
         self.save_btn.clicked.connect(self._save)
-        reset_btn = QPushButton("Reset ke Default")
+        reset_btn = QPushButton("Reset to Default")
         reset_btn.setObjectName("cleanLogBtn")
         reset_btn.clicked.connect(self._reset)
         actions.addWidget(self.save_btn)
