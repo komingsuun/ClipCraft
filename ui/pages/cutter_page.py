@@ -15,7 +15,8 @@ from core.downloader import COOKIE_BROWSERS
 from core.ffmpeg import probe_media
 from core.segment_workers import HeatmapCheckWorker, MostPlayedDownloadWorker
 from core.video_cutter import ensure_cut_dir
-from core.workers import CutterWorker, TextBurnInWorker, ThumbnailWorker, ClipCraftDownloadWorker, LogoBurnInWorker
+from core.workers import CutterWorker, TextBurnInWorker, ThumbnailWorker, ClipCraftDownloadWorker, LogoBurnInWorker, \
+    CompressWorker
 from core.config import load_config
 from ui.widgets.custom_title_bar import CustomTitleBar
 from ui.widgets.log_widget import LogWidget
@@ -38,6 +39,7 @@ def _parse_time(text: str) -> float:
         return int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2])
     raise ValueError("invalid time format")
 
+
 def _fmt_time(seconds: float) -> str:
     seconds = max(0.0, float(seconds))
     h = int(seconds // 3600)
@@ -47,9 +49,10 @@ def _fmt_time(seconds: float) -> str:
         return f"{h}:{m:02d}:{s:05.2f}"
     return f"{m}:{s:05.2f}"
 
+
 class DownloadByUrlDialog(QDialog):
     # Sinyal untuk meneruskan file hasil unduhan ke video cutter.
-    download_ready = QtCore.Signal(str, dict)   # filepath, info
+    download_ready = QtCore.Signal(str, dict)  # filepath, info
 
     TMP_DIR = os.path.join("downloads", "tmp")
 
@@ -106,7 +109,7 @@ class DownloadByUrlDialog(QDialog):
 
         # URL
         url_row = QHBoxLayout()
-        url_row.setContentsMargins(0,0,0,0)
+        url_row.setContentsMargins(0, 0, 0, 0)
         url_row.setSpacing(10)
         label_url = QLabel("URL Video")
         label_url.setObjectName("label_input_url")
@@ -222,7 +225,8 @@ class DownloadByUrlDialog(QDialog):
         cb_row = QHBoxLayout()
         self.most_played_cb = QCheckBox("YT Most Played Segment")
         self.most_played_cb.setObjectName("most_played_cb")
-        self.most_played_cb.setStyleSheet("color: #000000; background-color: transparent; font-weight: 600; font-size: 14px;")
+        self.most_played_cb.setStyleSheet(
+            "color: #000000; background-color: transparent; font-weight: 600; font-size: 14px;")
         self.most_played_cb.setToolTip(
             "Check YouTube heatmap and download by the most played segment. YouTube only!"
         )
@@ -421,11 +425,11 @@ class DownloadByUrlDialog(QDialog):
 
     def has_active_worker(self) -> bool:
         return (
-            (self.worker is not None and self.worker.isRunning())
-            or (
-                self.heatmap_worker is not None
-                and self.heatmap_worker.isRunning()
-            )
+                (self.worker is not None and self.worker.isRunning())
+                or (
+                        self.heatmap_worker is not None
+                        and self.heatmap_worker.isRunning()
+                )
         )
 
     # ----------------------------------------------------- most-played flow
@@ -723,6 +727,7 @@ class DownloadByUrlDialog(QDialog):
         self.request_cancel()
         super().reject()
 
+
 class FileDropFrame(QFrame):
     """QFrame yang menerima drag & drop file dari OS lalu memanggil callback."""
     files_dropped = QtCore.Signal(list)
@@ -783,11 +788,13 @@ class FileDropFrame(QFrame):
                 }
             """)
 
+
 class CutterPage(QWidget):
     navigate_to_menu = QtCore.Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.worker1 = None
         self.worker = None
         # self.url_download_worker = DownloadWorker()
         self.thumb_worker: ThumbnailWorker | None = None
@@ -1036,7 +1043,7 @@ class CutterPage(QWidget):
         self.act_clear_log = self._make_action("🗑", "Clear workspace")
         self.act_clear_log.setIcon(QIcon("./assets/clear-workspace.svg"))
         self.act_clear_log.triggered.connect(lambda: self.log_output.clear())
-        self.act_clear_log.triggered.connect(lambda : self._on_clear_all())
+        self.act_clear_log.triggered.connect(lambda: self._on_clear_all())
 
         # editor container
         editor_container = FileDropFrame()
@@ -1116,22 +1123,38 @@ class CutterPage(QWidget):
         root.addLayout(content_row, stretch=1)
 
         # baris atas: start | end | stretch | status
-        top_row = QHBoxLayout()
+        top_row_frm = QFrame()
+        top_row_frm.setContentsMargins(0,0,0,0)
+        top_row_frm.setLineWidth(2)
+        top_row_frm.setMidLineWidth(0)
+        top_row = QHBoxLayout(top_row_frm)
         top_row.setSpacing(6)
 
         self.start_input = QLineEdit()
         self.start_input.setPlaceholderText("0:00.00")
-        self.start_input.setMaximumWidth(110)
+        self.start_input.setMaximumSize(QSize(80, 30))
         self.start_input.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.start_input.setStyleSheet("font-weight: 500; font-size: 16px;")
+        self.start_input.setStyleSheet("""
+            font-weight: 500;  
+            font-size: 14px; 
+            background-color: transparent; 
+            color: white;
+            border-radius: 0px;
+            """)
         self.start_input.editingFinished.connect(self._on_start_edit)
         top_row.addWidget(self.start_input)
 
         self.end_input = QLineEdit()
         self.end_input.setPlaceholderText("0:00.00")
-        self.end_input.setMaximumWidth(110)
+        self.end_input.setMaximumSize(QSize(80, 30))
         self.end_input.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.end_input.setStyleSheet("font-weight: 500;  font-size: 16px;")
+        self.end_input.setStyleSheet("""
+            font-weight: 500;  
+            font-size: 14px; 
+            background-color: transparent; 
+            color: white;
+            border-radius: 0px;
+            """)
         self.end_input.editingFinished.connect(self._on_end_edit)
         top_row.addWidget(self.end_input)
         top_row.addStretch(1)
@@ -1142,7 +1165,8 @@ class CutterPage(QWidget):
         self.thumb_status.setObjectName("detailLabel")
         top_row.addWidget(self.thumb_status, stretch=0)
 
-        root.addLayout(top_row)
+        # root.addLayout(top_row)
+        root.addWidget(top_row_frm)
 
         self.reencode_cb = QCheckBox(
             "Re-encode frame-by-frame for acuracy - slightly slower"
@@ -1158,7 +1182,7 @@ class CutterPage(QWidget):
 
         foot_frame = QFrame()
         foot_row = QVBoxLayout(foot_frame)
-        foot_row.setContentsMargins(0,0,0,0)
+        foot_row.setContentsMargins(0, 0, 0, 0)
         foot_row.setSpacing(0)
 
         foot_lv1_frame = QFrame()
@@ -1170,7 +1194,7 @@ class CutterPage(QWidget):
         clear_log_btn.setToolTip("Clear log")
         clear_log_btn.setIconSize(QSize(24, 24))
         clear_log_btn.setFixedSize(32, 32)
-        clear_log_btn.clicked.connect(lambda : self.log_output.clear())
+        clear_log_btn.clicked.connect(lambda: self.log_output.clear())
         foot_lv1_row.addWidget(clear_log_btn, stretch=0)
 
         foot_row.addWidget(foot_lv1_frame)
@@ -1592,13 +1616,25 @@ class CutterPage(QWidget):
                 self.log(f"Output saved: {message}")
                 self.worker = None
 
+                cfg = load_config()
+                p = cfg.get("paths", {})
+                comp_output_dir = p["compressed_dir"]
+
+                d = cfg.get("downloader", {})
+                comp_preset = d["compression_preset"]
+
+                self.worker = CompressWorker(message, comp_output_dir, comp_preset)
+                self.worker.progress_changed.connect(self.on_comp_progress)
+                self.worker.log_message.connect(self.log)
+                self.worker.finished_signal.connect(self.on_comp_finished)
+                self.worker.start()
+
         else:
             self.act_cut.setEnabled(True)
             self.act_cancel.setEnabled(False)
             self._set_process_text("Failed / Canceled")
             self.log(f"Failed: {message}")
             self.worker = None
-
 
     def on_logo_finished(self, success: bool, message: str):
         self.act_cut.setEnabled(True)
@@ -1608,16 +1644,48 @@ class CutterPage(QWidget):
             self.progress_bar.setValue(100)
             self._set_process_text("Done ✓")
             self.log(f"Saved to: {message}")
+
+            cfg = load_config()
+            p = cfg.get("paths", {})
+            comp_output_dir = p["compressed_dir"]
+
+            d = cfg.get("downloader", {})
+            comp_preset = d["compression_preset"]
+
+            self.worker1 = CompressWorker(message, comp_output_dir, comp_preset)
+            self.worker1.progress_changed.connect(self.on_comp_progress)
+            self.worker1.log_message.connect(self.log)
+            self.worker1.finished_signal.connect(self.on_comp_finished)
+            self.worker1.start()
         else:
             self._set_process_text("Logo processing failed")
             self.log(f"Logo error: {message}")
 
         self.worker = None
 
+    def on_comp_progress(self, percent: float, speed: str, eta: str, status: str):
+        self.progress_bar.setValue(int(percent))
+        # self.status_label.setText(status)
+
+    def on_comp_finished(self, success: bool, message: str):
+        self.act_cut.setEnabled(True)
+        self.act_cancel.setEnabled(False)
+        if success:
+            self.progress_bar.setValue(100)
+            # self.status_label.setText("Done ✓")
+        else:
+            # self.status_label.setText("Failed / Canceled")
+            self.log(f"Failed: {message}")
+        self.worker1 = None
+
+        # self._set_process_text("Cutting completed")
+        # self.log(f"Output saved: {message}")
+        # self.worker = None
+
     def has_active_worker(self) -> bool:
         return (
-            (self.worker is not None and self.worker.isRunning())
-            or (self.thumb_worker is not None and self.thumb_worker.isRunning())
+                (self.worker is not None and self.worker.isRunning())
+                or (self.thumb_worker is not None and self.thumb_worker.isRunning())
         )
 
     def request_cancel(self):
