@@ -88,8 +88,7 @@ class DownloadByUrlDialog(QDialog):
         main_frame.setFrameShadow(QFrame.Shadow.Raised)
 
         main_layout = QVBoxLayout(main_frame)
-        # main_layout.setContentsMargins(10, 0, 10, 0)
-        # main_layout.setSpacing(0)
+        main_layout.setSpacing(0)
 
         self._title_bar = CustomTitleBar(self, title="ClipCraft | Cutter for video URL", only_close=True)
         # self._title_bar.setStyleSheet("font-size: 16px; font-weight: 600;")
@@ -121,6 +120,7 @@ class DownloadByUrlDialog(QDialog):
         self.input_url.setObjectName("input_url")
         self.input_url.setMinimumWidth(400)
         self.input_url.setMinimumHeight(40)
+        self.input_url.setClearButtonEnabled(True)
         self.input_url.setStyleSheet("""
                     /* ===== QLineEdit normal ===== */
                     QLineEdit {
@@ -206,11 +206,11 @@ class DownloadByUrlDialog(QDialog):
         opt_row.setSpacing(10)
         opt_row.addWidget(self._label("Quality"))
         self.compression_combo = QtWidgets.QComboBox()
-        self.compression_combo.addItem("Original — no compression", "Original")
-        self.compression_combo.addItem("High — high quality", "High")
-        self.compression_combo.addItem("Balanced — recommended", "Balanced")
-        self.compression_combo.addItem("Compact — smaller size", "Compact")
-        self.compression_combo.addItem("Small — minimum size", "Small")
+        self.compression_combo.addItem("Original", "Original")
+        self.compression_combo.addItem("Highquality", "High")
+        self.compression_combo.addItem("Balanced", "Balanced")
+        self.compression_combo.addItem("Compact", "Compact")
+        self.compression_combo.addItem("Minimum", "Small")
         self.compression_combo.setStyleSheet(STYLESHEET)
         idx = self.compression_combo.findData(
             cfg["downloader"]["compression_preset"]
@@ -297,8 +297,7 @@ class DownloadByUrlDialog(QDialog):
                 border: 1px solid #d97706;
                 border-bottom: 5px solid #b45309;
                 border-radius: 8px;
-                padding: 9px 20px;
-                font-size: 13px;
+                font-size: 12px;
                 font-weight: bold;
             }
 
@@ -321,11 +320,6 @@ class DownloadByUrlDialog(QDialog):
                 border-bottom: 5px solid #44403c;
             }
         """)
-        self.btn_download.setStyleSheet("""
-            background-color: orange; 
-            color: black; 
-            font-weight: 600; 
-            font-size: 12px;""")
         self.btn_download.setMinimumSize(QtCore.QSize(55, 35))
         self.btn_download.setMaximumSize(QtCore.QSize(55, 35))
         self.btn_download.clicked.connect(self.download)
@@ -377,31 +371,6 @@ class DownloadByUrlDialog(QDialog):
             QCheckBox::indicator:checked {
                 background-color: #0ea5e9; border-color: #0ea5e9;
             }
-            QPushButton#titleBarCloseBtn {
-                background-color: #ff0000;
-                border: none;
-                border-radius: 12px;
-                color: #ffffff;
-                font-size: 14px;
-                font-weight: 700;
-                padding: 0px;
-                margin-right: 5px;
-                min-width: 26px; max-width: 26px;
-                min-height: 26px; max-height: 26px;
-            }
-            QPushButton#titleBarCloseBtn:hover { background-color: #ff0000; color: #ffff00; }
-            QPushButton#titleBarCloseBtn:pressed { background-color: #273449; }
-            QPushButton#winBtn {
-                background-color: transparent;
-                border: none;
-                color: #cbd5e1;
-                font-size: 14px;
-                font-weight: 700;
-                min-width: 46px; max-width: 46px;
-                min-height: 36px; max-height: 36px;
-            }
-            QPushButton#winBtn:hover { background-color: #1e293b; color: #e2e8f0; }
-            QPushButton#winBtn:pressed { background-color: #273449; }
             """
         )
 

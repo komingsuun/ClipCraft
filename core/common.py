@@ -107,7 +107,7 @@ QComboBox QAbstractItemView {
     background-color: #1e293b;
     color: #e2e8f0;
     border: 1px solid #334155;
-    border-radius: 4px;
+    border-radius: 34px;
     selection-background-color: #3b82f6;  /* item terpilih */
     selection-color: #ffffff;
     outline: none;                         /* hilangkan dotted focus */
@@ -490,55 +490,6 @@ QPushButton#cleanLogBtn:disabled {
     color: black; 
 }
 
-QPushButton#titleBarCloseBtn {
-    background-color: #ff0000;
-    border: none;
-    border-radius: 12px;
-    color: #ffffff;
-    font-size: 14px;
-    font-weight: 700;
-    padding: 0px;
-    margin-right: 5px;
-    min-width: 26px;
-    max-width: 26px;
-    min-height: 26px;
-    max-height: 26px;
-}
-
-QPushButton#titleBarCloseBtn:hover { background-color: #ff0000; color: #ffff00; }
-QPushButton#titleBarCloseBtn:pressed { background-color: #273449; }
-
-QPushButton#winBtn {
-    background-color: transparent;
-    border: none;
-    border-radius: 0px;
-    color: #cbd5e1;
-    font-size: 14px;
-    font-weight: 700;
-    padding: 0;
-    min-width: 46px;
-    max-width: 46px;
-    min-height: 36px;
-    max-height: 36px;
-}
-QPushButton#winBtn:hover { background-color: #1e293b; color: #e2e8f0; }
-QPushButton#winBtn:pressed { background-color: #273449; }
-
-QPushButton#closeBtn {
-    background-color: transparent;
-    border: none;
-    border-radius: 0px;
-    color: #cbd5e1;
-    font-size: 14px;
-    font-weight: 700;
-    padding: 0;
-    min-width: 46px;
-    max-width: 46px;
-    min-height: 36px;
-    max-height: 36px;
-}
-QPushButton#closeBtn:hover { background-color: #ef4444; color: #ffffff; }
-QPushButton#closeBtn:pressed { background-color: #b91c1c; }
 /* ---- Scroll area: viewport & isinya transparan ---- */
 QScrollArea {
     background: transparent;

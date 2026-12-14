@@ -1,6 +1,8 @@
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import Qt, QSize
+from PySide6.QtGui import QPixmap, QIcon
 from PySide6.QtWidgets import QWidget, QFrame, QHBoxLayout, QLabel, QPushButton
+
+from core.common import STYLESHEET
 
 
 class CustomTitleBar(QWidget):
@@ -29,7 +31,7 @@ class CustomTitleBar(QWidget):
         # Layout isi frame
         inner = QHBoxLayout(self.frame)
         inner.setContentsMargins(10, 0, 10, 0)
-        inner.setSpacing(0)
+        inner.setSpacing(4)
 
         # Icon
         icon = QLabel()
@@ -57,9 +59,15 @@ class CustomTitleBar(QWidget):
 
         # Window controls
         if not only_close:
-            self.btn_min = self._win_button("—", "winBtn")
-            self.btn_max = self._win_button("□", "winBtn")
-            self.btn_close = self._win_button("✕", "titleBarCloseBtn")
+            self.btn_min = self._win_button("", "winBtn")
+            self.btn_min.setIcon(QIcon("./assets/min.svg"))
+            self.btn_min.setIconSize(QSize(25, 25))
+            self.btn_max = self._win_button("", "winBtn")
+            self.btn_max.setIcon(QIcon("./assets/max.svg"))
+            self.btn_max.setIconSize(QSize(25, 25))
+            self.btn_close = self._win_button("", "winBtn")
+            self.btn_close.setIcon(QIcon("./assets/close.svg"))
+            self.btn_close.setIconSize(QSize(25, 25))
 
             inner.addWidget(self.btn_min)
             inner.addWidget(self.btn_max)
@@ -70,7 +78,15 @@ class CustomTitleBar(QWidget):
             self.btn_max.clicked.connect(self._toggle_max)
             self.btn_close.clicked.connect(self._window.close)
         else:
-            self.btn_close = self._win_button("✕", "titleBarCloseBtn")
+            self.btn_close = self._win_button("", "winBtn")
+            self.btn_close.setIcon(QIcon("./assets/close.svg"))
+            self.btn_close.setIconSize(QSize(25, 25))
+            self.btn_close.setStyleSheet("""QPushButton {
+                background-color: red;
+                color: #e2e8f0;
+            }
+            QPushButton:hover { background-color: #273449; border-color: #38bdf8; border-radius: 10px; }
+            QPushButton:disabled { color: #64748b; background-color: #172033; border-color: #1e293b; }""")
             inner.addWidget(self.btn_close)
             # Signals
             self.btn_close.clicked.connect(self._window.close)
@@ -81,9 +97,15 @@ class CustomTitleBar(QWidget):
     def _win_button(text: str, obj_name: str) -> QPushButton:
         btn = QPushButton(text)
         btn.setObjectName(obj_name)
+        btn.setStyleSheet("""QPushButton {
+                background-color: #273449;
+                color: #e2e8f0;
+            }
+            QPushButton:hover { background-color: #273449; border-color: #38bdf8; border-radius: 10px; }
+            QPushButton:disabled { color: #64748b; background-color: #172033; border-color: #1e293b; }""")
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        btn.setFixedSize(36, 30)
+        # btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        btn.setFixedSize(30, 30)
         return btn
 
     def resizeEvent(self, event):

@@ -47,6 +47,7 @@ class DownloaderPage(QWidget):
 
         root.addWidget(self._label("Video URL"))
         self.url_input = QLineEdit()
+        self.url_input.setClearButtonEnabled(True)
         self.url_input.setStyleSheet("""
                     /* ===== QLineEdit normal ===== */
                     QLineEdit {
@@ -401,7 +402,7 @@ class DownloaderPage(QWidget):
                     """)
         cookies_row.addWidget(self.cookies_combo)
         note = QLabel(
-            "Sometime you need to login to get the content'."
+            "Sometime you will need to login to get the content'."
         )
         note.setObjectName("detailLabel")
         cookies_row.addWidget(note)
@@ -411,11 +412,11 @@ class DownloaderPage(QWidget):
         comp_row = QHBoxLayout()
         comp_row.addWidget(self._label("Video output quality"))
         self.compression_combo = QComboBox()
-        self.compression_combo.addItem("Original — no compression", "Original")
-        self.compression_combo.addItem("High — high qualit", "High")
-        self.compression_combo.addItem("Balanced — recommended", "Balanced")
-        self.compression_combo.addItem("Compact — smaller size", "Compact")
-        self.compression_combo.addItem("Small — minimum size", "Small")
+        self.compression_combo.addItem("Original", "Original")
+        self.compression_combo.addItem("High quality", "High")
+        self.compression_combo.addItem("Balanced", "Balanced")
+        self.compression_combo.addItem("Compact", "Compact")
+        self.compression_combo.addItem("Small", "Small")
         self.compression_combo.setCurrentIndex(2)
         self.compression_combo.setMinimumWidth(250)
         self.compression_combo.setStyleSheet("""

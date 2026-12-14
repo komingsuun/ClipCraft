@@ -70,7 +70,7 @@ class SettingsPage(QWidget):
 
         # --- Cutter defaults ---
 
-        g_cutter = QGroupBox("Default Video Cutter")
+        g_cutter = QGroupBox("Video Cutter")
         f_cutter = QFormLayout(g_cutter)
         self.reencode_cb = QCheckBox(
             "Re-encode frame-by-frame for acuracy - slightly slower"
