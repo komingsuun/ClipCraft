@@ -135,15 +135,17 @@ Video Downloader - CLI.py
 ### Cut video from file
 This is standard feature to cut video based on existing video
 
-<img width="847" height="747" alt="ClipCraft_027" src="https://github.com/user-attachments/assets/1277ea7a-594f-4384-9b95-6ea9a47bc9c7" />
+<img width="960" height="876" alt="ClipCraft_039" src="https://github.com/user-attachments/assets/74f07191-38fd-4934-967d-c211e860be37" />
+
 
 ### Cut video from url
 
-<img width="847" height="747" alt="ClipCraft_025" src="https://github.com/user-attachments/assets/3073cbcd-6bec-49f9-ba79-a011c455a5a5" />
+<img width="960" height="876" alt="ClipCraft_040" src="https://github.com/user-attachments/assets/55d601ec-36e6-486f-9c9f-b754dd0b5344" />
+
 
 ### Simple timeline appeared when source is valid
 
-<img width="847" height="747" alt="ClipCraft_028" src="https://github.com/user-attachments/assets/a3137276-34ac-4761-9f13-e8642d4c7767" />
+<img width="960" height="876" alt="ClipCraft_037" src="https://github.com/user-attachments/assets/ba277f25-7ca3-4f39-90b3-d08098659b0c" />
 
 
 ## Add Text / Subtitle
