@@ -909,7 +909,7 @@ class CutterPage(QWidget):
 
         # toolbar
         self.toolbar = QToolBar()
-        self.toolbar.setIconSize(QSize(32, 32))
+        self.toolbar.setIconSize(QSize(28, 28))
         self.toolbar.setOrientation(Qt.Vertical)
         self.toolbar.setMinimumWidth(40)  # lebar toolbar
         self.toolbar.setMinimumHeight(490)  # beri tinggi supaya tidak runtuh
@@ -970,47 +970,52 @@ class CutterPage(QWidget):
 
         self.toolbar.addSeparator()
         self.act_cut = self._make_action("🎬", "Start video cutting")
+        self.act_cut.setIcon(QIcon("./assets/png/video_cut1.png"))
         self.act_cut.triggered.connect(self.start_cut)
         self.toolbar.addAction(self.act_cut)
 
         self.act_source = self._make_action("📂", "Cut from file")
+        self.act_source.setIcon(QIcon("./assets/png/movie.png"))
         self.act_source.triggered.connect(self.browse_file)
         self.toolbar.addAction(self.act_source)
 
         self.act_url = self._make_action("🌍", "Cut from URL")
+        self.act_url.setIcon(QIcon("./assets/png/link.png"))
         self.act_url.triggered.connect(self.browse_url)
         self.toolbar.addAction(self.act_url)
         self.toolbar.addSeparator()
 
         self.act_compress = self._make_action("️📦", "Compress video file")
+        self.act_compress.setIcon(QIcon("./assets/png/machine.png"))
         self.act_compress.triggered.connect(lambda: self.navigate_to_menu.emit(1))
         self.toolbar.addAction(self.act_compress)
         self.toolbar.addSeparator()
 
         self.act_reset = self._make_action("🕙", "Reset segment to 0 – duration")
+        self.act_reset.setIcon(QIcon("./assets/png/stopwatch.png"))
         self.act_reset.triggered.connect(self._reset_range)
         self.toolbar.addAction(self.act_reset)
 
         self.act_add_text = self._make_action("+t", "Add text at playhead position")
-        self.act_add_text.setIcon(QIcon("./assets/text.svg"))
+        self.act_add_text.setIcon(QIcon("./assets/png/text-editor.png"))
         self.act_add_text.triggered.connect(self._add_text_at_playhead)
         self.toolbar.addAction(self.act_add_text)
 
         self.act_clear_texts = self._make_action("🗑t", "Clear all texts in timeline")
-        self.act_clear_texts.setIcon(QIcon("./assets/clear_text.svg"))
+        self.act_clear_texts.setIcon(QIcon("./assets/png/delete-txt.png"))
         self.act_clear_texts.triggered.connect(self._clear_all_texts)
         self.toolbar.addAction(self.act_clear_texts)
         self.toolbar.addSeparator()
 
         self.act_cancel = self._make_action("✖", "Cancel process immediately")
-        self.act_cancel.setIcon(QIcon("./assets/cancel-process.svg"))
+        self.act_cancel.setIcon(QIcon("./assets/png/cancel.png"))
         self.act_cancel.triggered.connect(self.cancel_cut)
         self.act_cancel.setEnabled(False)
         self.toolbar.addAction(self.act_cancel)
         self.toolbar.addSeparator()
 
         self.act_clear_log = self._make_action("🗑", "Clear workspace")
-        self.act_clear_log.setIcon(QIcon("./assets/clear-workspace.svg"))
+        self.act_clear_log.setIcon(QIcon("./assets/png/time.png"))
         self.act_clear_log.triggered.connect(lambda: self.log_output.clear())
         self.act_clear_log.triggered.connect(lambda: self._on_clear_all())
 
@@ -1159,7 +1164,7 @@ class CutterPage(QWidget):
         foot_lv1_row.addWidget(self._label("Log"), stretch=1)
 
         clear_log_btn = QPushButton()
-        clear_log_btn.setIcon(QIcon("assets/clear_log.svg"))
+        clear_log_btn.setIcon(QIcon("assets/png/log.png"))
         clear_log_btn.setToolTip("Clear log")
         clear_log_btn.setIconSize(QSize(24, 24))
         clear_log_btn.setFixedSize(32, 32)

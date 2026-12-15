@@ -30,8 +30,8 @@ class CustomTitleBar(QWidget):
 
         # Layout isi frame
         inner = QHBoxLayout(self.frame)
-        inner.setContentsMargins(10, 0, 10, 0)
-        inner.setSpacing(4)
+        inner.setContentsMargins(8, 0, 8, 0)
+        inner.setSpacing(3)
 
         # Icon
         icon = QLabel()
@@ -39,7 +39,7 @@ class CustomTitleBar(QWidget):
         pixmap = QPixmap("./assets/clip_craft_square.png")
         if not pixmap.isNull():
             pixmap = pixmap.scaled(
-                32, 32,
+                30, 30,
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation
             )
@@ -60,13 +60,13 @@ class CustomTitleBar(QWidget):
         # Window controls
         if not only_close:
             self.btn_min = self._win_button("", "winBtn")
-            self.btn_min.setIcon(QIcon("./assets/min.svg"))
-            self.btn_min.setIconSize(QSize(25, 25))
+            self.btn_min.setIcon(QIcon("./assets/png/min.png"))
+            self.btn_min.setIconSize(QSize(30, 30))
             self.btn_max = self._win_button("", "winBtn")
-            self.btn_max.setIcon(QIcon("./assets/max.svg"))
+            self.btn_max.setIcon(QIcon("./assets/png/max.png"))
             self.btn_max.setIconSize(QSize(25, 25))
             self.btn_close = self._win_button("", "winBtn")
-            self.btn_close.setIcon(QIcon("./assets/close.svg"))
+            self.btn_close.setIcon(QIcon("./assets/png/cross.png"))
             self.btn_close.setIconSize(QSize(25, 25))
 
             inner.addWidget(self.btn_min)
@@ -79,13 +79,13 @@ class CustomTitleBar(QWidget):
             self.btn_close.clicked.connect(self._window.close)
         else:
             self.btn_close = self._win_button("", "winBtn")
-            self.btn_close.setIcon(QIcon("./assets/close.svg"))
+            self.btn_close.setIcon(QIcon("./assets/png/cross.png"))
             self.btn_close.setIconSize(QSize(25, 25))
             self.btn_close.setStyleSheet("""QPushButton {
-                background-color: red;
+                background-color: #273449;
                 color: #e2e8f0;
             }
-            QPushButton:hover { background-color: #273449; border-color: #38bdf8; border-radius: 10px; }
+            QPushButton:hover { background-color: #373449; border-color: #38bdf8; border-radius: 10px; }
             QPushButton:disabled { color: #64748b; background-color: #172033; border-color: #1e293b; }""")
             inner.addWidget(self.btn_close)
             # Signals
@@ -105,7 +105,7 @@ class CustomTitleBar(QWidget):
             QPushButton:disabled { color: #64748b; background-color: #172033; border-color: #1e293b; }""")
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         # btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        btn.setFixedSize(30, 30)
+        btn.setFixedSize(40, 40)
         return btn
 
     def resizeEvent(self, event):
