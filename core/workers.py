@@ -2684,7 +2684,7 @@ class LogoBurnInWorker(QThread):
                 frame_index += 1
 
                 if frame_index % 5 == 0 or frame_index == total_frames:
-                    drain_progress()
+                    # drain_progress()
 
                     pct = min(
                         99.0,
