@@ -78,7 +78,14 @@ class SettingsPage(QWidget):
         self.watermark_cb = QCheckBox("Add watermark in video")
         self.wm_output_dir  = _PathRow("dir")
         self.wm_logo_path = _PathRow("file")
-        self.wm_logo_width_ratio = QLineEdit("0.35")
+
+        self.wm_logo_width_ratio = QDoubleSpinBox()
+        self.wm_logo_width_ratio.setMinimumHeight(35)
+        self.wm_logo_width_ratio.setRange(0.0, 10.0)
+        self.wm_logo_width_ratio.setSingleStep(0.01)
+        self.wm_logo_width_ratio.setDecimals(2)
+        self.wm_logo_width_ratio.setValue(0.35)
+
         self.wm_position = QComboBox()
         self.wm_position.setMinimumHeight(35)
         for label, value in [
@@ -95,8 +102,8 @@ class SettingsPage(QWidget):
         self.wm_opacity = QDoubleSpinBox()
         self.wm_opacity.setMinimumHeight(35)
         self.wm_opacity.setRange(0.0, 10.0)
-        self.wm_opacity.setSingleStep(0.1)
-        self.wm_opacity.setDecimals(1)
+        self.wm_opacity.setSingleStep(0.01)
+        self.wm_opacity.setDecimals(2)
         self.wm_opacity.setValue(0.4)
 
         #  --- Cutter ---
@@ -197,7 +204,7 @@ class SettingsPage(QWidget):
         self.watermark_cb.setChecked(bool(c.get("add_watermark", False)))
         self.wm_output_dir.setText(c["output_dir"])
         self.wm_logo_path.setText(c["logo_path"])
-        self.wm_logo_width_ratio.setText(c["logo_width_ratio"])
+        self.wm_logo_width_ratio.setValue(c['logo_width_ratio'])
 
         idx = self.wm_position.findData(c.get("position"))
         self.wm_position.setCurrentIndex(max(0, idx))
@@ -234,7 +241,7 @@ class SettingsPage(QWidget):
                 "add_watermark": self.watermark_cb.isChecked(),
                 "output_dir": self.wm_output_dir.text(),
                 "logo_path": self.wm_logo_path.text(),
-                "logo_width_ratio": self.wm_logo_width_ratio.text(),
+                "logo_width_ratio": self.wm_logo_width_ratio.value(),
                 "position": self.wm_position.currentData(),
                 "margin": self.wm_margin.value(),
                 "opacity": self.wm_opacity.value(),

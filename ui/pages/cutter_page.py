@@ -86,12 +86,14 @@ class DownloadByUrlDialog(QDialog):
         main_frame = QFrame(self)
         main_frame.setFrameShape(QFrame.Shape.StyledPanel)
         main_frame.setFrameShadow(QFrame.Shadow.Raised)
+        main_frame.setStyleSheet("background-color: transparent;")
+        main_frame.setContentsMargins(0,0,0,0)
 
         main_layout = QVBoxLayout(main_frame)
+        main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
 
         self._title_bar = CustomTitleBar(self, title="ClipCraft | Cutter for video URL", only_close=True)
-        # self._title_bar.setStyleSheet("font-size: 16px; font-weight: 600;")
         main_layout.addWidget(self._title_bar)
 
         # ---------------- Body ----------------
@@ -100,7 +102,7 @@ class DownloadByUrlDialog(QDialog):
         frame.setFrameShadow(QFrame.Shadow.Raised)
         frame.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         frame.setStyleSheet(
-            "background-color: rgb(30, 30, 30); padding: 10px;"
+            "background-color: rgba(30, 30, 80, .7); padding: 10px;"
         )
         body = QVBoxLayout(frame)
         body.setContentsMargins(0, 10, 0, 0)
