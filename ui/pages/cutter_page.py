@@ -899,10 +899,11 @@ class CutterPage(QWidget):
     # ---------- UI ----------
     def _build_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(20, 10, 20, 10)
+        root.setContentsMargins(5, 5, 5, 5)
         root.setSpacing(2)
 
-        header = QLabel("Video Cutter")
+        header = QLabel("Clip Editor")
+        header.setStyleSheet("""padding: 5px;""")
         header.setObjectName("header")
         root.addWidget(header, stretch=0)
 
@@ -921,7 +922,7 @@ class CutterPage(QWidget):
                 background: transparent;
                 border: none;
                 spacing: 4px;
-                padding: 0;
+                margin-top: 3px;
             }
             QToolButton {
                 background-color: qlineargradient(
@@ -970,7 +971,7 @@ class CutterPage(QWidget):
             }
         """)
 
-        self.toolbar.addSeparator()
+        # self.toolbar.addSeparator()
         self.act_cut = self._make_action("🎬", "Start video cutting")
         self.act_cut.setIcon(QIcon("./assets/png/video_cut1.png"))
         self.act_cut.triggered.connect(self.start_cut)

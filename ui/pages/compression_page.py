@@ -22,7 +22,7 @@ class CompressionPage(QWidget):
         root.setContentsMargins(20, 20, 20, 20)
         root.setSpacing(14)
 
-        header = QLabel("Video Compression")
+        header = QLabel("Video Compressor")
         header.setObjectName("header")
         root.addWidget(header)
         subtitle = QLabel("Compress local video (include audio) with ffmpeg")

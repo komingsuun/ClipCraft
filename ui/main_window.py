@@ -84,9 +84,9 @@ class MainWindow(QMainWindow):
 
         side_layout.addWidget(brand)
 
-        self.btn_cutter = self._nav_button("Video Cutter")
+        self.btn_cutter = self._nav_button("Clip Editor")
         self.btn_downloader = self._nav_button("Downloader")
-        self.btn_compression = self._nav_button("Video Compression")
+        self.btn_compression = self._nav_button("Video Compressor")
         self.btn_settings = self._nav_button("Settings")
 
         for b in (

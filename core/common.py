@@ -292,9 +292,12 @@ QCheckBox::indicator:checked { background-color: #0ea5e9; border-color: #0ea5e9;
 
 /* ---- Sidebar ---- */
 QWidget#sidebar {
-    background-color: #0b1220;
+    background-color: #0b120b;
     border-right: 1px solid #1e293b;
     border-bottom-left-radius: 12px;
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
+    margin-right: 3px;
 }
 QLabel#brand { color: #38bdf8; font-size: 20px; font-weight: 700; padding: 12px 8px; }
 QPushButton#navBtn {
@@ -309,7 +312,10 @@ QPushButton#navBtn:checked {
 /* ---- Pages area: ikut rounded kanan bawah ---- */
 QStackedWidget {
     background-color: rgba(10,10,40,0.5);
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
     border-bottom-right-radius: 12px;
+    margin-right: 5px;
 }
 
 /* ---- Custom Title Bar ---- */
