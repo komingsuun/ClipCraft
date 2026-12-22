@@ -792,7 +792,7 @@ class CutterPage(QWidget):
         self._build_ui()
         self._wire_preview()
 
-        self.timeline.setMinimumHeight(170)
+        self.timeline.setMinimumHeight(100)
         self.timeline.text_double_click.connect(self._on_text_double_click)
 
     def _on_text_double_click(self, text_id: int):
@@ -900,7 +900,7 @@ class CutterPage(QWidget):
     def _build_ui(self):
         root = QVBoxLayout(self)
         root.setContentsMargins(20, 10, 20, 10)
-        root.setSpacing(8)
+        root.setSpacing(2)
 
         header = QLabel("Video Cutter")
         header.setObjectName("header")
@@ -1104,7 +1104,7 @@ class CutterPage(QWidget):
         top_row_frm.setLineWidth(2)
         top_row_frm.setMidLineWidth(0)
         top_row = QHBoxLayout(top_row_frm)
-        top_row.setSpacing(6)
+        top_row.setSpacing(2)
 
         self.start_input = QLineEdit()
         self.start_input.setPlaceholderText("0:00.00")
@@ -1177,7 +1177,7 @@ class CutterPage(QWidget):
 
         self.log_output = LogWidget()
         self.log_output.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.log_output.setMaximumHeight(500)
+        self.log_output.setMaximumHeight(100)
 
         foot_row.addWidget(foot_lv1_frame)
         foot_row.addWidget(self.log_output)
