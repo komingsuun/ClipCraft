@@ -29,7 +29,7 @@ def plan_thumbnail_times(duration: float, count: int | None = None):
         return []
     if count is None:
         count = int(duration / 5)
-        count = max(8, min(40, count))
+        count = max(25, min(40, count))
     # titik tengah tiap segmen, agar tidak mulai dari 0.0
     return [((i + 0.5) * duration / count) for i in range(count)]
 
