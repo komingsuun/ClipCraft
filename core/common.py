@@ -311,7 +311,15 @@ QPushButton#navBtn:checked {
 
 /* ---- Pages area: ikut rounded kanan bawah ---- */
 QStackedWidget {
-    background-color: rgba(10,10,40,0.5);
+    background-color: qradialgradient(
+        cx: 0.5, cy: 0.5, radius: 0.75,
+        fx: 0.5, fy: 0.5,
+        stop: 0    rgba(100, 160, 255, 0.95),
+        stop: 0.25 rgba(40, 90, 180, 0.7),
+        stop: 0.55 rgba(25, 50, 110, 0.45),
+        stop: 0.85 rgba(10, 10, 40, 0.5),
+        stop: 1    rgba(10, 10, 40, 0.6)
+    );
     border-top-left-radius: 12px;
     border-top-right-radius: 12px;
     border-bottom-right-radius: 12px;
