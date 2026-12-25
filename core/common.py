@@ -1,4 +1,147 @@
 STYLESHEET = """
+QToolButton#submenuBtn {
+    background-color: transparent;
+    color: #cbd5e1;
+    border: none;
+    border-radius: 6px;
+    text-align: left;
+    padding: 6px 10px;
+}
+
+QToolButton#submenuBtn:hover {
+    background-color: #334155;
+    color: #ffffff;
+}
+
+QToolButton#submenuBtn:checked {
+    background-color: #0e7490;
+    color: #ffffff;
+}
+
+/* ===== Panel / Sidebar container ===== */
+QWidget#sideBar, QFrame#sideBar {
+    background-color: #1e293b;
+    border-right: 1px solid #14202b;
+}
+
+
+/* ===== Sidebar Button - Flat Dark Theme ===== */
+QToolButton {
+    background-color: #192c33;
+    border: 1px solid #192c33;
+    border-radius: 8px;
+    padding: 10px;
+    color: #f1f5f9;
+    font-size: 10px;
+    min-width: 58px;
+    max-width: 58px;
+    min-height: 58px;
+    max-height: 58px;
+}
+
+/* Hover */
+QToolButton:hover {
+    background-color: #1b5c89;
+    border: 1px solid #192c63;
+    color: #ffffff;
+}
+
+/* Pressed */
+QToolButton:pressed {
+    background-color: #091726;
+    border: 1px solid #192c43;
+    padding-top: 12px;
+}
+
+/* Checked */
+QToolButton:checked {
+    background-color: #143b53;
+    border: 1px solid #164b73;
+    color: #ffffff;
+}
+
+/* Checked Hover */
+QToolButton:checked:hover {
+    background-color: #1b5c89;
+    border: 1px solid #1b5c89;
+}
+
+/* Checked Pressed */
+QToolButton:checked:pressed {
+    background-color: #123c5d;
+    border: 1px solid #0284c7;
+    padding-top: 12px;
+}
+
+/* Disabled */
+QToolButton:disabled {
+    background-color: #202c3b;
+    border: 1px solid #273b50;
+    color: #64748b;
+}
+
+
+
+/* ===== Elemen lain di dalam area #1e293b ===== */
+
+/* Label / judul section */
+QLabel#sideSectionLabel {
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 6px 8px;
+}
+
+/* Separator horizontal */
+QFrame#sideSeparator {
+    background-color: #2b3a4d;
+    max-height: 1px;
+    min-height: 1px;
+    border: none;
+}
+
+/* List / menu di dalam sidebar */
+QListView#sideList, QListWidget#sideList {
+    background-color: #1e293b;
+    border: none;
+    color: #e2e8f0;
+    outline: none;
+}
+QListView#sideList::item, QListWidget#sideList::item {
+    padding: 6px 8px;
+    border-radius: 6px;
+}
+QListView#sideList::item:hover, QListWidget#sideList::item:hover {
+    background-color: #2b3a4d;
+}
+QListView#sideList::item:selected, QListWidget#sideList::item:selected {
+    background-color: #3f7fb0;
+    color: #ffffff;
+}
+
+/* Scrollbar gelap yang senada */
+QScrollBar:vertical {
+    background: #1e293b;
+    width: 10px;
+    margin: 0;
+}
+QScrollBar::handle:vertical {
+    background: #334155;
+    border-radius: 5px;
+    min-height: 24px;
+}
+QScrollBar::handle:vertical:hover {
+    background: #475569;
+}
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {
+    height: 0;
+}
+QScrollBar::add-page:vertical,
+QScrollBar::sub-page:vertical {
+    background: none;
+}
+
 /* ---- Base: QMainWindow transparan, JANGAN beri background solid ---- */
 QMainWindow {
     background: transparent;
@@ -15,12 +158,6 @@ QWidget {
 }
 
 /* ---- Root frame: wajah window rounded ---- */
-QFrame#rootFrame {
-    background-color: #1e293b;
-    border: 1px solid #1e293b;
-    border-radius: 12px;
-}
-
 QFrame#titleBarFrame {
                 background-color: rgba(15, 23, 42, 64);
                 border: none;
@@ -292,12 +429,9 @@ QCheckBox::indicator:checked { background-color: #0ea5e9; border-color: #0ea5e9;
 
 /* ---- Sidebar ---- */
 QWidget#sidebar {
-    background-color: #0b120b;
-    border-right: 1px solid #1e293b;
-    border-bottom-left-radius: 12px;
-    border-top-left-radius: 12px;
-    border-top-right-radius: 12px;
-    margin-right: 3px;
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
 }
 QLabel#brand { color: #38bdf8; font-size: 20px; font-weight: 700; padding: 12px 8px; }
 QPushButton#navBtn {
@@ -311,19 +445,9 @@ QPushButton#navBtn:checked {
 
 /* ---- Pages area: ikut rounded kanan bawah ---- */
 QStackedWidget {
-    background-color: qradialgradient(
-        cx: 0.5, cy: 0.5, radius: 0.75,
-        fx: 0.5, fy: 0.5,
-        stop: 0    rgba(100, 160, 255, 0.95),
-        stop: 0.25 rgba(40, 90, 180, 0.7),
-        stop: 0.55 rgba(25, 50, 110, 0.45),
-        stop: 0.85 rgba(10, 10, 40, 0.5),
-        stop: 1    rgba(10, 10, 40, 0.6)
-    );
-    border-top-left-radius: 12px;
-    border-top-right-radius: 12px;
-    border-bottom-right-radius: 12px;
-    margin-right: 5px;
+    background-color: transparent;
+    border: 1px solid transparent;
+    margin-left: 5px;
 }
 
 /* ---- Custom Title Bar ---- */

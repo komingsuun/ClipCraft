@@ -6,8 +6,9 @@ DEFAULTS = {
     "cutter": {
         "re_encode": False,
         "add_watermark": False,
-        "output_dir": "",
-        "logo_path": "",
+        "extract_mp3": True,
+        "output_dir": "downloads",
+        "logo_path": "assets/clip_craft_square.png",
         "logo_width_ratio": 0.35,
         "position": None,
         "margin": 60,
@@ -17,6 +18,7 @@ DEFAULTS = {
         "download_dir": "downloads",
         "compressed_dir": "downloads/compressed",
         "cut_dir": "downloads/cut",
+        "mp3_dir": "downloads/mp3",
         "ffmpeg_path": "",
         "ffprobe_path": "",
         "node_path": "",
@@ -62,7 +64,7 @@ def load_config() -> dict:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
         if not isinstance(data, dict):
-            raise ValueError("config bukan objek JSON")
+            raise ValueError("config is not JSON object")
         return _merge(copy.deepcopy(DEFAULTS), data)
     except Exception:
         return copy.deepcopy(DEFAULTS)

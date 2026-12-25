@@ -13,7 +13,7 @@ def _resolve_tool(key: str, name: str) -> str:
         return custom
     path = shutil.which(name)
     if not path:
-        raise RuntimeError(f"{name} tidak ditemukan. Set path di Settings atau pasang {name}.")
+        raise RuntimeError(f"{name} not found. Please set the pathname in Settings {name}.")
     return path
 
 
@@ -37,19 +37,28 @@ def probe_media(path: str):
     result = subprocess.run(
         [
             get_ffprobe(), "-v", "error",
-            "-show_entries", "format=duration:stream=codec_type,codec_name",
+            "-show_entries",
+            "format=duration:stream=codec_type,codec_name:stream_disposition=attached_pic",
             "-of", "json", path,
         ],
         capture_output=True, text=True, check=True,
     )
+
     data = json.loads(result.stdout or "{}")
     duration = float((data.get("format") or {}).get("duration") or 0)
     streams = data.get("streams") or []
+
     audio_codec = next(
         (s.get("codec_name") for s in streams if s.get("codec_type") == "audio"),
         None,
     )
-    has_video = any(s.get("codec_type") == "video" for s in streams)
+
+    has_video = any(
+        s.get("codec_type") == "video"
+        and not s.get("disposition", {}).get("attached_pic", 0)
+        for s in streams
+    )
+
     return duration, audio_codec, has_video
 
 
@@ -129,7 +138,7 @@ def ffmpeg_version() -> str:
         )
         return result.stdout.splitlines()[0] if result.stdout else "unknown"
     except Exception as exc:
-        return f"tidak tersedia ({exc})"
+        return f"not available ({exc})"
 
 
 def probe_codecs(path: str):
