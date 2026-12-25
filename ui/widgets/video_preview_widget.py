@@ -164,7 +164,7 @@ class VideoPreviewWidget(QWidget):
 
         self._video_scene = QGraphicsScene(self)
         self._video_view = QGraphicsView(self._video_scene, self)
-        self._video_view.setStyleSheet("background-color: #000; border: none;")
+        self._video_view.setStyleSheet("background-color: transparent; border: none;")
         self._video_view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self._video_view.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self._video_view.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)

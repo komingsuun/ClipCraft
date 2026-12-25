@@ -248,7 +248,8 @@ class TimelineWidget(QWidget):
         return QRect(0, top, self.width(), self._text_track_height())
 
     def _strip_height(self) -> int:
-        h = (
+        return max(
+            0,
             self.height()
             - self._ruler_height()
             - self.RULER_GAP
@@ -256,7 +257,6 @@ class TimelineWidget(QWidget):
             - self._text_track_height()
             - 2
         )
-        return max(self.MIN_STRIP_HEIGHT, h)
 
     def _strip_rect(self) -> QRect:
         return QRect(0, 0, self.width(), self._strip_height())

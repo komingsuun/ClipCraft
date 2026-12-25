@@ -3,7 +3,7 @@ import sys
 
 from PySide6 import QtCore, QtWidgets
 from PySide6.QtCore import Qt, QTimer, QSize
-from PySide6.QtGui import QIcon, QDragEnterEvent, QDropEvent, QFont
+from PySide6.QtGui import QIcon, QDragEnterEvent, QDropEvent, QFont, QPainterPath, QRegion
 from PySide6.QtWidgets import (
     QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
     QLineEdit, QMessageBox, QProgressBar, QPushButton,
@@ -16,7 +16,7 @@ from core.ffmpeg import probe_media
 from core.segment_workers import HeatmapCheckWorker, MostPlayedDownloadWorker
 from core.video_cutter import ensure_cut_dir
 from core.workers import CutterWorker, TextBurnInWorker, ThumbnailWorker, ClipCraftDownloadWorker, LogoBurnInWorker, \
-    CompressWorker
+    CompressWorker, ExtractMP3Worker
 from core.config import load_config
 from ui.widgets.custom_title_bar import CustomTitleBar
 from ui.widgets.log_widget import LogWidget
@@ -711,7 +711,7 @@ class FileDropFrame(QFrame):
         self._hover_style = (
             "QFrame#editorContainer {"
             " background-color: #1a1a1a;"
-            " border-radius: 12px;"
+            " border-radius: 4px;"
             " border: 2px solid #4caf50;"
             "}"
         )
@@ -754,7 +754,7 @@ class FileDropFrame(QFrame):
             self.setStyleSheet("""
                 #editorContainer {
                     background-color: #1a1a1a;
-                    border-radius: 12px;
+                    border-radius: 4px;
                     border: 1px solid #333;
                 }
             """)
@@ -765,8 +765,9 @@ class CutterPage(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.worker1 = None
         self.worker = None
+        self.worker_compressing = None
+        self.worker_mp3 = None
         # self.url_download_worker = DownloadWorker()
         self.thumb_worker: ThumbnailWorker | None = None
         self._duration = 0.0
@@ -896,19 +897,56 @@ class CutterPage(QWidget):
             cutter_cfg.get("add_watermark", False)
         )
 
+        self.mp3_cb.setChecked(
+            cutter_cfg.get("extract_mp3", False)
+        )
+
     # ---------- UI ----------
     def _build_ui(self):
-        root = QVBoxLayout(self)
-        root.setContentsMargins(5, 5, 5, 5)
-        root.setSpacing(2)
 
-        header = QLabel("Clip Editor")
-        header.setStyleSheet("""padding: 5px;""")
-        header.setObjectName("header")
-        root.addWidget(header, stretch=0)
+        mother = QHBoxLayout(self)
+        mother.setContentsMargins(0, 0, 0, 0)
+        mother.setSpacing(0)
+        mother.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        root = QVBoxLayout()
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(5)
+
+        root_frm = QFrame()
+        root_frm.setObjectName("root_frm")
+        root_frm.setLayout(root)
+        root_frm.setStyleSheet("""
+            QFrame#root_frm {
+                background-color: #1f2430;
+                border: 1px solid #0b120b;
+                border-radius: 8px;
+            }
+        """)
+
+        root_right = QVBoxLayout()
+        root_right.setContentsMargins(0, 0, 0, 0)
+        root_right.setSpacing(0)
+        root_right.setAlignment(Qt.AlignHCenter)
+
+        root_right_frm = QFrame()
+        root_right_frm.setObjectName("root_right_frm")
+        root_right_frm.setLayout(root_right)
+        root_right_frm.setLayout(root_right)
+        root_right_frm.setMinimumWidth(10)
+        root_right_frm.setStyleSheet("""
+            QFrame#root_right_frm {
+                background-color: #1e293b;
+                padding: 5px;
+                padding-top: 10px;
+            }
+        """)
+
+        mother.addWidget(root_frm, 2)
+        mother.addWidget(root_right_frm, 0)
 
         content_row = QHBoxLayout()
-        content_row.setSpacing(4)
+        content_row.setSpacing(0)
 
         # toolbar
         self.toolbar = QToolBar()
@@ -921,8 +959,7 @@ class CutterPage(QWidget):
             QToolBar {
                 background: transparent;
                 border: none;
-                spacing: 4px;
-                margin-top: 3px;
+                spacing: 7px;
             }
             QToolButton {
                 background-color: qlineargradient(
@@ -971,7 +1008,6 @@ class CutterPage(QWidget):
             }
         """)
 
-        # self.toolbar.addSeparator()
         self.act_cut = self._make_action("🎬", "Start video cutting")
         self.act_cut.setIcon(QIcon("./assets/png/video_cut1.png"))
         self.act_cut.triggered.connect(self.start_cut)
@@ -1021,15 +1057,17 @@ class CutterPage(QWidget):
         self.act_clear_log.setIcon(QIcon("./assets/png/time.png"))
         self.act_clear_log.triggered.connect(lambda: self.log_output.clear())
         self.act_clear_log.triggered.connect(lambda: self._on_clear_all())
+        root_right.addWidget(self.toolbar, stretch=0)
 
         # editor container
         editor_container = FileDropFrame()
         editor_container.setObjectName("editorContainer")
         editor_container.setStyleSheet("""
             #editorContainer {
-                background-color: #1a1a1a;
-                border-radius: 12px;
-                border: 1px solid #333;
+                background-color: #1f2430;
+                border-top-left-radius: 8px;
+                border-top-right-radius: 8px;
+                border: 1px solid transparent;
             }
         """)
         editor_container.setSizePolicy(
@@ -1050,9 +1088,11 @@ class CutterPage(QWidget):
             #sourceFileLabel {
                 color: #e0e0e0;
                 font-size: 12px;
-                font-weight: 300;
-                background: transparent;
-                text-align: left;
+                font-weight: 200;
+                background: #1f2430;
+                border-color: transparent;
+                border-top-left-radius: 8px;
+                border-top-right-radius: 8px;
             }
         """)
         self.file_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -1075,6 +1115,7 @@ class CutterPage(QWidget):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
         editor_layout.addWidget(self.timeline, stretch=1)
+        self.timeline.setMinimumHeight(120)
 
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 100)
@@ -1095,7 +1136,6 @@ class CutterPage(QWidget):
         editor_layout.addWidget(self.progress_bar, stretch=0)
 
         content_row.addWidget(editor_container, stretch=1)
-        content_row.addWidget(self.toolbar, stretch=0)
 
         root.addLayout(content_row, stretch=1)
 
@@ -1105,7 +1145,8 @@ class CutterPage(QWidget):
         top_row_frm.setLineWidth(2)
         top_row_frm.setMidLineWidth(0)
         top_row = QHBoxLayout(top_row_frm)
-        top_row.setSpacing(2)
+        top_row.setContentsMargins(0, 0, 0, 0)
+        top_row.setSpacing(20)
 
         self.start_input = QLineEdit()
         self.start_input.setPlaceholderText("0:00.00")
@@ -1151,9 +1192,13 @@ class CutterPage(QWidget):
         self.watermark_cb = QCheckBox(
             "Add watermark in video"
         )
+        self.mp3_cb = QCheckBox(
+            "Automatically extract mp3"
+        )
 
         root.addWidget(self.reencode_cb, stretch=0)
-        root.addWidget(self.watermark_cb, stretch=1)
+        root.addWidget(self.watermark_cb, stretch=0)
+        root.addWidget(self.mp3_cb, stretch=1)
 
         self.refresh_settings()
 
@@ -1180,7 +1225,6 @@ class CutterPage(QWidget):
         self.log_output.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.log_output.setMaximumHeight(100)
 
-        foot_row.addWidget(foot_lv1_frame)
         foot_row.addWidget(self.log_output)
 
         root.addWidget(foot_frame)
@@ -1196,6 +1240,8 @@ class CutterPage(QWidget):
         self.start_input.setText("0:00.00")
         self.end_input.setText("0:00.00")
         self.timeline.update()
+        self.worker = None
+        self.worker_compressing = None
 
     def _on_files_dropped(self, paths: list[str]):
         """Dipanggil saat user drop file dari OS ke editor area."""
@@ -1213,8 +1259,8 @@ class CutterPage(QWidget):
             QMessageBox.warning(
                 self,
                 "Unsupported file",
-                f"Ekstensi '{ext or '(none)'}' bukan video yang didukung.\n"
-                f"Didukung: {', '.join(sorted(allowed))}",
+                f"Extention '{ext or '(none)'}' not supported video file.\n"
+                f"Supported: {', '.join(sorted(allowed))}",
             )
             return
 
@@ -1492,7 +1538,7 @@ class CutterPage(QWidget):
         if not src or not os.path.isfile(src):
             QMessageBox.warning(self, "Warning", "Select a valid video.")
             return
-        if self.worker and self.worker.isRunning():
+        if self.has_active_worker():
             return
 
         start = self.timeline.start_seconds()
@@ -1584,7 +1630,6 @@ class CutterPage(QWidget):
 
                 self._set_process_text("Adding logo...")
                 self.worker.start()
-
             else:
                 # Cutting completed without watermark
                 self.act_cut.setEnabled(True)
@@ -1599,19 +1644,40 @@ class CutterPage(QWidget):
 
                 d = cfg.get("downloader", {})
                 comp_preset = d["compression_preset"]
+                if not comp_preset=="Original":
+                    self.worker = CompressWorker(message, comp_output_dir, comp_preset)
+                    self.worker.progress_changed.connect(self.on_comp_progress)
+                    self.worker.log_message.connect(self.log)
+                    self.worker.finished_signal.connect(self.on_comp_finished)
+                    self.worker.start()
 
-                self.worker = CompressWorker(message, comp_output_dir, comp_preset)
-                self.worker.progress_changed.connect(self.on_comp_progress)
-                self.worker.log_message.connect(self.log)
-                self.worker.finished_signal.connect(self.on_comp_finished)
-                self.worker.start()
-
+            if self.mp3_cb.isChecked():
+                cfg = load_config()
+                p = cfg.get("paths", {})
+                mp3_dir = p["mp3_dir"]
+                self.worker_mp3 = ExtractMP3Worker(message, mp3_dir)
+                self.worker_mp3.progress_changed.connect(self.on_mp3_progress)
+                self.worker_mp3.log_message.connect(self.log)
+                self.worker_mp3.finished_signal.connect(self.on_mp3_finished)
+                self.worker_mp3.start()
         else:
             self.act_cut.setEnabled(True)
             self.act_cancel.setEnabled(False)
             self._set_process_text("Failed / Canceled")
             self.log(f"Failed: {message}")
             self.worker = None
+
+    def on_mp3_progress(self, percent: float, speed: str, eta: str, status: str):
+        self.progress_bar.setValue(int(percent))
+
+    def on_mp3_finished(self, success: bool, message: str):
+        self.act_cut.setEnabled(True)
+        self.act_cancel.setEnabled(False)
+        if success:
+            self.progress_bar.setValue(100)
+        else:
+            self.log(f"Failed: {message}")
+        self.worker_mp3 = None
 
     def on_logo_finished(self, success: bool, message: str):
         self.act_cut.setEnabled(True)
@@ -1629,11 +1695,11 @@ class CutterPage(QWidget):
             d = cfg.get("downloader", {})
             comp_preset = d["compression_preset"]
 
-            self.worker1 = CompressWorker(message, comp_output_dir, comp_preset)
-            self.worker1.progress_changed.connect(self.on_comp_progress)
-            self.worker1.log_message.connect(self.log)
-            self.worker1.finished_signal.connect(self.on_comp_finished)
-            self.worker1.start()
+            self.worker_compressing = CompressWorker(message, comp_output_dir, comp_preset)
+            self.worker_compressing.progress_changed.connect(self.on_comp_progress)
+            self.worker_compressing.log_message.connect(self.log)
+            self.worker_compressing.finished_signal.connect(self.on_comp_finished)
+            self.worker_compressing.start()
         else:
             self._set_process_text("Logo processing failed")
             self.log(f"Logo error: {message}")
@@ -1653,7 +1719,7 @@ class CutterPage(QWidget):
         else:
             # self.status_label.setText("Failed / Canceled")
             self.log(f"Failed: {message}")
-        self.worker1 = None
+        self.worker_compressing = None
 
         # self._set_process_text("Cutting completed")
         # self.log(f"Output saved: {message}")
@@ -1663,6 +1729,7 @@ class CutterPage(QWidget):
         return (
                 (self.worker is not None and self.worker.isRunning())
                 or (self.thumb_worker is not None and self.thumb_worker.isRunning())
+                or (self.worker_compressing is not None and self.worker_compressing.isRunning())
         )
 
     def request_cancel(self):

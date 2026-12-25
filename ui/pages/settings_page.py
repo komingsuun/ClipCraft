@@ -76,8 +76,10 @@ class SettingsPage(QWidget):
             "Re-encode frame-by-frame for acuracy - slightly slower"
         )
         self.watermark_cb = QCheckBox("Add watermark in video")
+        self.extractmp3_cb = QCheckBox("Automatically extract MP3")
         self.wm_output_dir  = _PathRow("dir")
         self.wm_logo_path = _PathRow("file")
+        self.wm_mp3_dir = _PathRow("dir")
 
         self.wm_logo_width_ratio = QDoubleSpinBox()
         self.wm_logo_width_ratio.setMinimumHeight(35)
@@ -109,6 +111,7 @@ class SettingsPage(QWidget):
         #  --- Cutter ---
         f_cutter.addRow("", self.reencode_cb)
         f_cutter.addRow("", self.watermark_cb)
+        f_cutter.addRow("", self.extractmp3_cb)
         f_cutter.addRow("Output directory", self.wm_output_dir)
         f_cutter.addRow("Wallpaper path", self.wm_logo_path)
         f_cutter.addRow("Wallpaper width ratio", self.wm_logo_width_ratio)
@@ -123,12 +126,14 @@ class SettingsPage(QWidget):
         self.download_dir = _PathRow("dir")
         self.compressed_dir = _PathRow("dir")
         self.cut_dir = _PathRow("dir")
+        self.mp3_dir = _PathRow("dir")
         self.ffmpeg_path = _PathRow("file")
         self.ffprobe_path = _PathRow("file")
         self.node_path = _PathRow("file")
         f_paths.addRow("Downloaded folder", self.download_dir)
         f_paths.addRow("Compressed folder", self.compressed_dir)
         f_paths.addRow("Cutter folder", self.cut_dir)
+        f_paths.addRow("MP3 folder", self.mp3_dir)
         f_paths.addRow("ffmpeg path (optional)", self.ffmpeg_path)
         f_paths.addRow("ffprobe path (optional)", self.ffprobe_path)
         f_paths.addRow("Node path (optional)", self.node_path)
@@ -202,6 +207,8 @@ class SettingsPage(QWidget):
         c = cfg.get("cutter", {})
         self.reencode_cb.setChecked(bool(c.get("re_encode", False)))
         self.watermark_cb.setChecked(bool(c.get("add_watermark", False)))
+        self.extractmp3_cb.setChecked(bool(c.get("extract_mp3", False)))
+
         self.wm_output_dir.setText(c["output_dir"])
         self.wm_logo_path.setText(c["logo_path"])
         self.wm_logo_width_ratio.setValue(c['logo_width_ratio'])
@@ -217,6 +224,7 @@ class SettingsPage(QWidget):
         self.download_dir.setText(p["download_dir"])
         self.compressed_dir.setText(p["compressed_dir"])
         self.cut_dir.setText(p["cut_dir"])
+        self.mp3_dir.setText(p["mp3_dir"])
         self.ffmpeg_path.setText(p["ffmpeg_path"])
         self.ffprobe_path.setText(p["ffprobe_path"])
         self.node_path.setText(p["node_path"])
@@ -239,6 +247,7 @@ class SettingsPage(QWidget):
             "cutter": {
                 "re_encode": self.reencode_cb.isChecked(),
                 "add_watermark": self.watermark_cb.isChecked(),
+                "extract_mp3": self.extractmp3_cb.isChecked(),
                 "output_dir": self.wm_output_dir.text(),
                 "logo_path": self.wm_logo_path.text(),
                 "logo_width_ratio": self.wm_logo_width_ratio.value(),
@@ -250,6 +259,7 @@ class SettingsPage(QWidget):
                 "download_dir": self.download_dir.text() or "downloads",
                 "compressed_dir": self.compressed_dir.text() or "downloads/compressed",
                 "cut_dir": self.cut_dir.text() or "downloads/cut",
+                "mp3_dir": self.mp3_dir.text() or "downloads/mp3",
                 "ffmpeg_path": self.ffmpeg_path.text(),
                 "ffprobe_path": self.ffprobe_path.text(),
                 "node_path": self.node_path.text(),
