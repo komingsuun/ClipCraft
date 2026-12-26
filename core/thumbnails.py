@@ -1,6 +1,7 @@
 import hashlib
 import os
 import subprocess
+import time
 
 from core.ffmpeg import get_ffmpeg
 
@@ -37,8 +38,92 @@ def plan_thumbnail_times(duration: float, count: int | None = None):
 def thumbnail_path(cache_dir: str, index: int) -> str:
     return os.path.join(cache_dir, f"{index:03d}.jpg")
 
+def extract_one(
+    input_path: str,
+    t_sec: float,
+    out_path: str,
+    width: int = 160,
+    cancel_event=None,
+    timeout: int = 15,
+) -> bool:
+    """Ekstrak satu frame dengan dukungan pembatalan FFmpeg."""
 
-def extract_one(input_path: str, t_sec: float, out_path: str, width: int = 160) -> bool:
+    if cancel_event and cancel_event.is_set():
+        return False
+
+    if os.path.isfile(out_path) and os.path.getsize(out_path) > 0:
+        return True
+
+    ffmpeg = get_ffmpeg()
+
+    command = [
+        ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+        "-ss", f"{max(0.0, t_sec):.3f}",
+        "-i", input_path,
+        "-frames:v", "1",
+        "-vf", f"scale={width}:-2",
+        "-q:v", "4",
+        out_path,
+    ]
+
+    process = None
+
+    try:
+        process = subprocess.Popen(
+            command,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+        start_time = time.monotonic()
+
+        while process.poll() is None:
+
+            if cancel_event and cancel_event.is_set():
+                process.terminate()
+
+                try:
+                    process.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+
+                return False
+
+            if time.monotonic() - start_time > timeout:
+                process.kill()
+                process.wait()
+                return False
+
+            time.sleep(0.05)
+
+        return (
+            process.returncode == 0
+            and os.path.isfile(out_path)
+            and os.path.getsize(out_path) > 0
+        )
+
+    except Exception:
+        if process and process.poll() is None:
+            process.kill()
+            process.wait()
+
+        return False
+
+    finally:
+        if process and process.poll() is None:
+            process.kill()
+            process.wait()
+
+        # Hapus file thumbnail parsial jika ekstraksi gagal.
+        if process and process.returncode != 0:
+            try:
+                if os.path.isfile(out_path):
+                    os.remove(out_path)
+            except OSError:
+                pass
+
+def extract_one_x(input_path: str, t_sec: float, out_path: str, width: int = 160) -> bool:
     """Ekstrak 1 frame di t_sec ke out_path. Return True kalau sukses."""
     if os.path.isfile(out_path) and os.path.getsize(out_path) > 0:
         return True
