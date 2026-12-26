@@ -42,7 +42,7 @@ QToolButton {
 /* Hover */
 QToolButton:hover {
     background-color: #143b53;
-    border: 1px solid #transparent;
+    border: 1px solid transparent;
     color: #ffffff;
 }
 
