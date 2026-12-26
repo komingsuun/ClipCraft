@@ -65,10 +65,10 @@ class MainWindow(QMainWindow):
         # ==== Main Sidebar ====
         self.sidebar = QWidget()
         self.sidebar.setObjectName("sidebar")
-        self.sidebar.setFixedWidth(90)
+        self.sidebar.setFixedWidth(70)
 
         side_layout = QVBoxLayout(self.sidebar)
-        side_layout.setContentsMargins(5, 16, 5, 16)
+        side_layout.setContentsMargins(0, 10, 0, 0)
         side_layout.setSpacing(8)
 
         # ==== All Media Button (Independent) ====
