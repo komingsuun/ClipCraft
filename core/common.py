@@ -30,7 +30,7 @@ QToolButton {
     background-color: #192c33;
     border: 1px solid #192c33;
     border-radius: 8px;
-    padding: 10px;
+    padding: 5px;
     color: #f1f5f9;
     font-size: 10px;
     min-width: 58px;
@@ -41,8 +41,8 @@ QToolButton {
 
 /* Hover */
 QToolButton:hover {
-    background-color: #1b5c89;
-    border: 1px solid #192c63;
+    background-color: #143b53;
+    border: 1px solid #transparent;
     color: #ffffff;
 }
 
@@ -55,8 +55,9 @@ QToolButton:pressed {
 
 /* Checked */
 QToolButton:checked {
-    background-color: #143b53;
-    border: 1px solid #164b73;
+    background-color: #243f53;
+    border-right: 2px solid #192c43;
+    border-bottom: 2px solid #192c43;
     color: #ffffff;
 }
 
