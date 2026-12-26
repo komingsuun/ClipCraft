@@ -1379,9 +1379,18 @@ class CutterPage(QWidget):
         self.log("=" * 60)
         self.log(f"Source: {self._video_path}")
 
-        if self.thumb_worker and self.thumb_worker.isRunning():
-            self.thumb_worker.cancel()
-            self.thumb_worker.wait(1000)
+        if self.thumb_worker is not None:
+            old_worker = self.thumb_worker
+
+            old_worker.cancel()
+            old_worker.wait()
+
+            self.thumb_worker = None
+
+        # if self.thumb_worker and self.thumb_worker.isRunning():
+        #     self.thumb_worker.cancel()
+        #     self.thumb_worker.wait(1000)
+
         self.thumb_worker = None
 
         self.timeline.clear_thumbnails()
@@ -1418,12 +1427,34 @@ class CutterPage(QWidget):
         self.timeline.set_thumbnails_count(len(times))
         self._update_thumb_status(f"Loading 0/{len(times)} thumbnail(s)")
 
-        self.thumb_worker = ThumbnailWorker(
-            self._video_path, dur, len(times)
+        worker = ThumbnailWorker(
+            self._video_path,
+            dur,
+            len(times)
         )
-        self.thumb_worker.thumbnail_ready.connect(self._on_thumbnail_ready)
-        self.thumb_worker.finished_signal.connect(self._on_thumbnails_done)
-        self.thumb_worker.start()
+
+        self.thumb_worker = worker
+
+        worker.thumbnail_ready.connect(
+            lambda index, image, source=worker:
+            self._on_thumbnail_ready(index, image)
+            if self.thumb_worker is source else None
+        )
+
+        worker.finished_signal.connect(
+            lambda success, message, source=worker:
+            self._on_thumbnails_done(success, message)
+            if self.thumb_worker is source else None
+        )
+
+        worker.start()
+
+        # self.thumb_worker = ThumbnailWorker(
+        #     self._video_path, dur, len(times)
+        # )
+        # self.thumb_worker.thumbnail_ready.connect(self._on_thumbnail_ready)
+        # self.thumb_worker.finished_signal.connect(self._on_thumbnails_done)
+        # self.thumb_worker.start()
 
         self._request_preview_update(0.0)
 

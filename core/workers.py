@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import uuid
 
 import yt_dlp
@@ -2082,6 +2083,80 @@ class LogoBurnInWorker(QThread):
 # Thumbnail strip for cutter
 # ============================================================
 class ThumbnailWorker(QThread):
+    thumbnail_ready = Signal(int, QImage)
+    finished_signal = Signal(bool, str)
+
+    def __init__(
+        self,
+        input_path: str,
+        duration: float,
+        count: int | None = None,
+        parent=None,
+    ):
+        super().__init__(parent)
+
+        self.input_path = input_path
+        self.duration = float(duration)
+        self.count = count
+
+        self._cancel_event = threading.Event()
+
+    def run(self):
+        from core import thumbnails
+
+        times = thumbnails.plan_thumbnail_times(
+            self.duration,
+            self.count,
+        )
+
+        if not times:
+            self.finished_signal.emit(
+                False, "Durasi tidak valid."
+            )
+            return
+
+        cache_dir = thumbnails.cache_dir_for(self.input_path)
+
+        total = len(times)
+        ok_count = 0
+
+        for i, t in enumerate(times):
+
+            if self._cancel_event.is_set():
+                self.finished_signal.emit(False, "Dibatalkan.")
+                return
+
+            out = thumbnails.thumbnail_path(cache_dir, i)
+
+            success = thumbnails.extract_one(
+                self.input_path,
+                t,
+                out,
+                cancel_event=self._cancel_event,
+            )
+
+            if self._cancel_event.is_set():
+                self.finished_signal.emit(False, "Dibatalkan.")
+                return
+
+            if not success:
+                continue
+
+            image = QImage(out)
+
+            if not image.isNull():
+                self.thumbnail_ready.emit(i, image)
+                ok_count += 1
+
+        self.finished_signal.emit(
+            True,
+            f"{ok_count}/{total} thumbnail siap."
+        )
+
+    def cancel(self):
+        self._cancel_event.set()
+
+class ThumbnailWorker_X(QThread):
     thumbnail_ready = Signal(int, QImage)
     finished_signal = Signal(bool, str)
 
